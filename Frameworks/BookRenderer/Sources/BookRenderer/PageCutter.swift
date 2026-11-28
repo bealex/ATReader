@@ -220,8 +220,22 @@ struct PageCutter: Sendable {
             return penalty + Double(max(0, Rules.shortLastPage + 1 - count)) * Rules.thinLastPage
         }
 
+        // The room a plate too deep to join this page leaves above it is the plate's, and charging it would
+        // share it out as a short foot on every page before.
+        if plateTakesItsOwnPage(after: limit, from: start, used: used, available: available) { return penalty }
+
         let short = Double((available - used) / referenceLineHeight)
         return penalty + short * short
+    }
+
+    /// True where the line after a page is a plate that would not fit under the page's lines however
+    /// far it gave up its depth.
+    private func plateTakesItsOwnPage(after limit: Int, from start: Int, used: CGFloat, available: CGFloat) -> Bool {
+        guard limit < slugs.count, slugs[limit].isImage else { return false }
+
+        let squeeze = CGFloat(limit - start) * ChapterLayout.Rules.tightening
+
+        return used + slugs[limit].leastHeight > available + squeeze
     }
 
     /// How many of a compositor's rules breaking here would break.

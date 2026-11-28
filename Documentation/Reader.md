@@ -280,7 +280,8 @@ full, so the run of breaks that closes the gap is the cheapest one and wins on i
 
 `Rules.plateGivesUp` is the floor: a third of its own depth. Past that it reads as a different picture
 rather than as the same one set smaller, so it keeps the page of its own and the page before it stays
-short. A plate standing alone is left as it is, since it's got the whole page already, and text gives
+short. The cutter doesn't charge that page for the room left above the plate. Charged like any other
+shortfall, it would be shared out as a short foot on every page before the plate. A plate standing alone is left as it is, since it's got the whole page already, and text gives
 up nothing at all, or a page would quietly set its own lines tighter than the column did.
 
 What the plate loses in depth it loses in width, so it keeps its shape, and it is drawn centred on the
@@ -724,10 +725,12 @@ shelf told afterwards animates the old mark home and corrects it once the book h
 ## Nothing is measured ahead
 
 The book is never laid out as a whole. Opening it cuts the page the reader stopped on, starting on the
-line their position falls in, and the sheet either side of it after that. A turn moves onto a sheet
-already cut and cuts the next one behind it. A change of size or style, a folding screen opening
+line their position falls in, then the sheet before it and two after it. A turn moves onto a sheet
+already cut and cuts on until two stand ahead again, so a turn made before the newest cut lands still
+slides in a sheet with text on it. One that finds nothing cut lands on a blank page until the cut does. A change of size or style, a folding screen opening
 included, throws away the few sheets around the reader and cuts the one on screen again at the same
-place. Composing a page costs a few milliseconds, so none of it is kept between openings.
+place. Nothing turns until that cut lands, since the sheets either side are still the old ones, and
+the first sheet each way is then cut at the same time. Composing a page costs a few milliseconds, so none of it is kept between openings.
 
 The chapters' prepared text is still kept, in `chapter_content`: parsing and hyphenating it is the
 larger share of the work, and it depends on nothing about the page.
@@ -743,8 +746,10 @@ the file's version records that it's done. One met before the pass reaches it is
 packed on the way out.
 
 A page cut against the measure in force fills it: whatever a rule leaves over, the leading takes up.
-So a sheet that settles with a page a line or more short in the middle of a chapter was cut against
-some other measure, and the reader cuts it again from the same place, with every sheet after it.
+So a page a line or more short in the middle of a chapter, unless a plate follows it, was cut against
+some other measure, and the reader cuts its sheet again from the same place, with every sheet after it. The
+old sheets after it stay until the one after the fresh cut is in hand, and a fresh cut that comes out
+the same changes nothing.
 `BookLayout.shortfall(of:)` says how short a page stands. Each sheet is cut again only once, so a
 page the rules do leave short stays as it came.
 
@@ -905,7 +910,9 @@ A turn moves a sheet, so on a spread both pages go at once, the way they do in a
 knows nothing else about sheets: it asks for the one before, the one in front and the one after, and is
 told whether there's anything to turn onto either side, cut yet or not. On a phone a sheet is simply a
 page. A turn that lands tells the reader, which moves the model along its run of sheets and hands the
-turner its sheets again in the same frame.
+turner its sheets again in the same frame. The sheets either side wait at no opacity, and Core
+Animation leaves such a layer undrawn until something shows it, so each page draws its text as soon as
+it's set rather than in the first frame of the turn that brings it in.
 
 The whole effect comes from one rule: sheet `n + 1` always sits above sheet `n`. Turning forward slides
 sheet `n + 1` in from the right; turning back slides that same sheet off to the right and uncovers

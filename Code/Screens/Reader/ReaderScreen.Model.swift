@@ -100,6 +100,10 @@ extension ReaderScreen {
         @ObservationIgnored
         private var pendingPosition: BookPosition?
 
+        /// True while the sheet in front is being cut afresh, for a new size or a jump. The sheets either
+        /// side still stand for the old cut, so nothing turns onto them.
+        private var isRecutting = false
+
         /// Counts every time the pages are thrown away, so work begun for the old ones is dropped.
         @ObservationIgnored
         private var generation = 0
@@ -221,7 +225,7 @@ extension ReaderScreen {
 
         /// True where a turn forward has somewhere to go: a sheet already cut, or more of the book.
         var canTurnForward: Bool {
-            guard let sheet = currentSheet, let last = sheet.pages.last else { return false }
+            guard !isRecutting, let sheet = currentSheet, let last = sheet.pages.last else { return false }
             guard !sheets.indices.contains(sheetIndex + 1) else { return true }
 
             return bookLayout.map { !$0.isLast(last) } ?? false
@@ -229,7 +233,7 @@ extension ReaderScreen {
 
         /// True where a turn back has somewhere to go. Only the title page has nothing before it.
         var canTurnBack: Bool {
-            guard let sheet = currentSheet else { return false }
+            guard !isRecutting, let sheet = currentSheet else { return false }
 
             return sheetIndex > 0 || !sheet.pages[0].isTitle
         }
@@ -1263,6 +1267,7 @@ extension ReaderScreen {
             fillingForward = nil
             fillingBackward = nil
             recutSheets = []
+            isRecutting = true
             log("opening at \(position.chapterId).\(position.offset)")
 
             let generation = generation
@@ -1274,6 +1279,9 @@ extension ReaderScreen {
                 let sheet = await self.sheet(at: position, in: bookLayout)
 
                 guard generation == self.generation else { return }
+
+                self.isRecutting = false
+
                 guard
                     let sheet
                 else {
@@ -1395,9 +1403,12 @@ extension ReaderScreen {
             trim()
             recutIfShort(sheet)
 
+            // Both ways at once, so the first sheet either side lands as soon as it can.
             Task { [weak self] in
-                await self?.fillForward()
-                await self?.fillBackward()
+                async let forward: Void? = self?.fillForward()
+                async let backward: Void? = self?.fillBackward()
+
+                _ = await (forward, backward)
                 await self?.readAheadOfTheReader()
             }
         }
@@ -1428,8 +1439,19 @@ extension ReaderScreen {
 
             log(String(format: "%.1f lines short, cutting it again", short))
 
+            // The sheets after it go only once the one after the fresh cut is in hand, so a turn made
+            // meanwhile still has a sheet to slide in.
             Task { [weak self] in
-                guard let self, let fresh = await self.sheet(at: sheet.start, in: bookLayout) else { return }
+                guard
+                    let self,
+                    let fresh = await self.sheet(at: sheet.start, in: bookLayout),
+                    fresh != sheet
+                else {
+                    return
+                }
+
+                let following = await self.sheet(after: fresh, in: bookLayout)
+
                 guard
                     generation == self.generation,
                     self.sheets.indices.contains(index),
@@ -1438,6 +1460,9 @@ extension ReaderScreen {
 
                 self.sheets[index] = fresh
                 self.sheets.removeSubrange((index + 1)...)
+
+                if let following { self.sheets.append(following) }
+
                 self.numberedFrom = fresh.end
                 self.log("cut again: \(self.describe(fresh))")
 
@@ -1549,21 +1574,26 @@ extension ReaderScreen {
             if fillingForward == task { fillingForward = nil }
         }
 
+        /// Cuts until two sheets stand ahead of the reader, so a turn made before the next cut lands still
+        /// slides in a sheet with something on it.
         private func extendForward() async {
             let generation = generation
 
-            guard
-                let bookLayout,
-                let last = sheets.last,
-                sheets.count == sheetIndex + 1 || isWaitingForSheet,
-                let next = await sheet(after: last, in: bookLayout),
-                generation == self.generation,
-                sheets.last == last
-            else { return }
+            guard let bookLayout else { return }
 
-            sheets.append(next)
-            log("cut ahead: \(describe(next))")
+            while let last = sheets.last, sheets.count - sheetIndex - 1 < Self.sheetsCutAhead || isWaitingForSheet {
+                guard
+                    let next = await sheet(after: last, in: bookLayout),
+                    generation == self.generation,
+                    sheets.last == last
+                else { return }
+
+                sheets.append(next)
+                log("cut ahead: \(describe(next))")
+            }
         }
+
+        private static let sheetsCutAhead = 2
 
         /// Cuts the sheet before the first one known, where the reader could turn back onto it.
         private func fillBackward() async {

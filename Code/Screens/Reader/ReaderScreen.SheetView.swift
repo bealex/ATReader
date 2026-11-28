@@ -290,6 +290,9 @@ extension ReaderScreen {
 
                 text.frame = bounds
                 text.apply(layout: pieces[index].layout, page: pieces[index].page, palette: palette)
+                // Drawn now: a sheet waiting beside the reader's stands at no opacity, and Core Animation
+                // leaves such a layer undrawn until a turn shows it.
+                text.layer.displayIfNeeded()
             }
 
             paint(page)
