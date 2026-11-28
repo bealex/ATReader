@@ -113,6 +113,20 @@ final class ShelfView: UIView {
     /// The view a book stands in, wherever on whatever shelf it now stands.
     static func view(ofBook id: Int) -> UIView? { standing[SeriesSlot.id(ofBook: id)]?.view }
 
+    /// Waits for a book to stand on its printed cover, for an opening to grow out of; a book that hasn't
+    /// within a few turns' time is left as it stands.
+    static func waitForCover(ofBook id: Int) async {
+        let place = SeriesSlot.id(ofBook: id)
+        let deadline = ContinuousClock.now + .seconds(FoldMotion.turningSeconds * coverWaitTurns)
+
+        while ContinuousClock.now < deadline, standing[place]?.view?.standsOnItsCover != true {
+            try? await Task.sleep(for: coverWaitStep)
+        }
+    }
+
+    private static let coverWaitTurns: Double = 3
+    private static let coverWaitStep = Duration.milliseconds(16)
+
     /// Gives up every picture on its way, for a shelf that has left the screen.
     func pauseLoading() {
         for book in books.values { book.stopLoading() }

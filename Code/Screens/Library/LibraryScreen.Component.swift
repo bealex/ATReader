@@ -417,12 +417,16 @@ enum LibraryScreen {
 
         private func bookDeeds(work: Book, hand: BookInHand) -> [Deed] {
             var deeds: [Deed] = [
-                // Reaches a book standing on its edge, which a tap only turns round with its run. Out of
-                // the book it names, like a tap: a screen with nothing to grow out of cannot be dragged
-                // shut either, and this is the way in that a spine has.
+                // Reaches a book standing on its edge, which a tap only turns round with its run. The
+                // book turns round to its cover first and opens out of it, like a tap.
                 .act(String(localized: "Read the book"), systemImage: "book") {
-                    Task { await model.takeDown(work) }
-                    navigator.present(.reader(.init(workId: work.id, title: work.title)), from: hand.face)
+                    hand.settled {
+                        Task {
+                            await model.takeDown(work)
+                            await ShelfView.waitForCover(ofBook: work.id)
+                            open(work, from: hand.face)
+                        }
+                    }
                 },
                 // The way to the book's own page. A tap on a cover opens the book itself, so without
                 // this there is nothing left that reaches what the book is.

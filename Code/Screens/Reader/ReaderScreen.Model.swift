@@ -140,6 +140,8 @@ extension ReaderScreen {
         /// window left on a book can't put its place over the one another window read on to.
         @ObservationIgnored
         private var hasUnwrittenMove = false
+        @ObservationIgnored
+        private var hasReadAgain = false
 
         /// The chapters whose marks have been given their words, for the layout now in force.
         @ObservationIgnored
@@ -1381,6 +1383,7 @@ extension ReaderScreen {
             rememberPages()
 
             if case .forward = arrival { countTurn(to: sheet, by: sheet.pages.count) }
+            if arrival != .jumped { readingAgain() }
 
             numberedFrom = sheet.end
             arrival = .jumped
@@ -1510,6 +1513,11 @@ extension ReaderScreen {
                     .joined(separator: "\n")
                 } ?? "  none"
 
+            let cutting =
+                currentSheet.map { sheet in
+                    sheet.pages.flatMap(\.pieces).map { $0.layout.diagnose($0.page) }.joined(separator: "\n\n")
+                } ?? "none"
+
             return """
                 reader asks for: \(size(context))
                 book laid out at: \(size(bookLayout?.context))
@@ -1519,6 +1527,9 @@ extension ReaderScreen {
 
                 recent cuts:
                 \(cutLog.joined(separator: "\n"))
+
+                what the cut read:
+                \(cutting)
                 """
         }
 
@@ -1756,6 +1767,25 @@ extension ReaderScreen {
             }
 
             reportProgress(force: true)
+        }
+
+        /// A page turned in a book filed as finished is the reader reading it again, so it goes back on
+        /// Reading, where the shelf shows how far they have got. Opening it alone leaves it filed.
+        private func readingAgain() {
+            guard !hasReadAgain else { return }
+
+            hasReadAgain = true
+
+            Task { [store, session, workId, isLocal] in
+                guard await store.unfinish(workId: workId) else { return }
+
+                // The service's shelf comes back with every sync, and would file the book away again.
+                if !isLocal, session.isSignedIn {
+                    try? await session.client.updateLibraryState(workIds: [ workId ], state: .reading)
+                }
+
+                BookInbox.shared.libraryChanged()
+            }
         }
 
         /// Syncs the position upstream in coarse steps rather than on every page.

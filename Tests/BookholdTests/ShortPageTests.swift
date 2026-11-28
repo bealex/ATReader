@@ -10,17 +10,17 @@ import Testing
 
 @testable import Bookhold
 
-/// A page reported with room for four more lines at its foot, cut again from the chapter it came from.
+/// Pages reported with room for lines more at their foot, cut again from the chapters they came from.
 ///
-/// Reads `Fixtures/Reports/short-page`, which carries the whole chapter, and passes having read nothing
-/// where the report isn't there. Says nothing about the text either way.
+/// Reads each report under `Fixtures/Reports`, which carries its whole chapter, and passes having read
+/// nothing where the report isn't there. Says nothing about the text either way.
 @MainActor
 struct ShortPageTests {
-    @Test
-    func theReportedPageFillsItsMeasure() async throws {
+    @Test(arguments: [ "short-page", "short-page-accent", "short-page-accent-next" ])
+    func theReportedPageFillsItsMeasure(report: String) async throws {
         guard
             let root = ProcessInfo.processInfo.environment["AT_REPORTS"],
-            case let folder = URL(fileURLWithPath: root).appendingPathComponent("short-page"),
+            case let folder = URL(fileURLWithPath: root).appendingPathComponent(report),
             let html = try? String(contentsOf: folder.appendingPathComponent("chapter.html"), encoding: .utf8),
             let dump = try? String(contentsOf: folder.appendingPathComponent("lines.txt"), encoding: .utf8),
             let context = PageReport.setting(ofReportAt: folder)

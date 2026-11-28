@@ -822,12 +822,14 @@ public actor SQLiteBookStore {
         return result
     }
 
-    /// Takes a book off Finished, leaving it where one still being read stands.
-    private func unfinish(workId: Int) {
-        guard var summary = book(id: workId)?.summary, summary.libraryState == .finished else { return }
+    /// Takes a book off Finished, leaving it where one still being read stands. True where it was there.
+    @discardableResult
+    public func unfinish(workId: Int) -> Bool {
+        guard var summary = book(id: workId)?.summary, summary.libraryState == .finished else { return false }
 
         summary.libraryState = .reading
         store(books: [ summary ])
+        return true
     }
 
     /// The chapters the service now lists that this device has never seen.

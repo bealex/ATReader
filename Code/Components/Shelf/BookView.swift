@@ -175,6 +175,9 @@ final class BookView: UIView {
     /// side it is going to.
     private var standsAsCover: Bool { turned > 0.5 }
 
+    /// True once the book stands all the way round on a printed cover, which an opening can grow out of.
+    var standsOnItsCover: Bool { turned >= 1 && cover.isPrinted }
+
     /// The cover printed whole, or the spine, taken when a transition asks for it.
     private let zoomAnchor = BookStandIn()
 

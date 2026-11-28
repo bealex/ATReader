@@ -71,9 +71,10 @@ extension ReaderScreen {
                 view.addInteraction(UIHingeInteraction { [weak self] _, update in
                     let isHalfOpen = update.hinge?.status == .partiallyOpen
 
-                    guard let self, self.stage.isHalfOpen != isHalfOpen else { return }
+                    guard let self else { return }
 
-                    self.stage.isHalfOpen = isHalfOpen
+                    if self.stage.hasHinge != (update.hinge != nil) { self.stage.hasHinge = update.hinge != nil }
+                    if self.stage.isHalfOpen != isHalfOpen { self.stage.isHalfOpen = isHalfOpen }
                 })
             }
 

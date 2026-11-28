@@ -148,7 +148,7 @@ final class OpeningBook {
     /// controls are the screen's rather than the page's, and a picture of the page alone loses them the
     /// moment the cover takes over from it.
     func takeLeafBackFromScreen() {
-        guard spine() != nil, page.window != nil else { return }
+        guard opensOnto != screen, page.window != nil else { return }
 
         let format = UIGraphicsImageRendererFormat.preferred()
 
@@ -225,8 +225,10 @@ final class OpeningBook {
 
     /// What the book grows into: the screen right of the binding while two pages are open, the whole
     /// screen otherwise. Edge to edge, so the last frame is the screen the book hands over to.
+    ///
+    /// The whole screen for a book with no picture of its cover, which has no leaf to carry the left page.
     private var opensOnto: CGRect {
-        guard let spine = spine() else { return screen }
+        guard picture != nil, let spine = spine() else { return screen }
 
         return CGRect(x: spine, y: screen.minY, width: screen.maxX - spine, height: screen.height)
     }

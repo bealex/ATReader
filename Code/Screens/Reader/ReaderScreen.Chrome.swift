@@ -84,9 +84,15 @@ extension ReaderScreen {
         ///
         /// Faded out is not gone: a row under glass goes on being read out and found by name however
         /// little of it is drawn.
-        @ViewBuilder
+        ///
+        /// Clear of the safe area outside the condition: a row on its way out is laid out by its container,
+        /// and one that respected the safe area dropped the row by the top inset as it faded.
         private var controls: some View {
-            if !stage.isChromeHidden { chrome.transition(.opacity) }
+            ZStack(alignment: stage.band.alignment) {
+                if !stage.isChromeHidden { chrome.transition(.opacity) }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: stage.band.alignment)
+            .ignoresSafeArea()
         }
 
         @ViewBuilder
@@ -95,7 +101,13 @@ extension ReaderScreen {
         }
 
         private var acrossTheTop: some View {
-            HStack(alignment: .top, spacing: Design.Space.large) {
+            let top = Self.controlsTop(
+                under: stage.spread.pageSafeArea.top,
+                headSize: stage.runningHeadSize,
+                band: stage.layoutContext.runningHeadBand
+            )
+
+            return HStack(alignment: .top, spacing: Design.Space.large) {
                 GlassRow { wayOut }
                     .touchArea("close", on: stage)
 
@@ -109,15 +121,13 @@ extension ReaderScreen {
             }
             // Clear of whatever the device keeps down either side.
             .padding(.leading, stage.safeArea.leading + Design.Space.extraLarge)
-            .padding(.trailing, stage.safeArea.trailing + Design.Space.extraLarge)
+            // And clear of a folding phone's status, which the row stands level with.
             .padding(
-                .top,
-                Self.controlsTop(
-                    under: stage.spread.pageSafeArea.top,
-                    headSize: stage.runningHeadSize,
-                    band: stage.layoutContext.runningHeadBand
-                )
+                .trailing,
+                stage.safeArea.trailing
+                    + (stage.keepsStatusInACorner ? Stage.statusReach + Design.Space.large : Design.Space.extraLarge)
             )
+            .padding(.top, top)
             .ignoresSafeArea()
         }
 

@@ -64,7 +64,7 @@ final class ReaderSettings {
                 case .paper: Color(red: 0.99, green: 0.99, blue: 0.97)
                 case .sepia: Color(red: 0.96, green: 0.91, blue: 0.82)
                 case .night: Color(red: 0.09, green: 0.09, blue: 0.11)
-                case .green: Color(red: 0.02, green: 0.02, blue: 0.02)
+                case .green: Color(red: 0, green: 0, blue: 0)
             }
         }
 

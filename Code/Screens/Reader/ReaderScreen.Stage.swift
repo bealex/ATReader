@@ -29,6 +29,34 @@ extension ReaderScreen {
         /// The device's hinge stands part way open.
         var isHalfOpen = false
 
+        /// The device folds, which puts its status at the top right when its bar runs across the top.
+        var hasHinge = false
+
+        /// True where the status stands in a corner of a band across the top rather than filling it.
+        var keepsStatusInACorner: Bool { hasHinge && !band.isDownASide }
+
+        /// The insets the page is set against. Where the status keeps to a corner, the head line stands
+        /// level with it rather than under the whole band, which the rest of the band leaves empty.
+        private var pageInsets: EdgeInsets {
+            guard keepsStatusInACorner else { return safeArea }
+
+            let band = ChapterLayout.Context(
+                style: settings.layoutStyle(on: screen),
+                margins: margins,
+                pageSize: sheetSize,
+                safeArea: safeArea
+            ).runningHeadBand
+            var insets = safeArea
+
+            insets.top = min(insets.top, Self.statusMiddle - band / 2)
+            return insets
+        }
+
+        /// How far down a folding phone sets the middle of its status when its bar runs across the top, and
+        /// how far in from the right edge that status reaches.
+        static let statusMiddle: CGFloat = 46
+        static let statusReach: CGFloat = 119
+
         /// Held as an open book: on its side with the hinge part way open, a page either side of the fold.
         var readsAsABook: Bool { (isHalfOpen || Self.posesAsABook) && sheetSize.width > sheetSize.height }
 
@@ -103,7 +131,7 @@ extension ReaderScreen {
         var spread: PageSpread {
             PageSpread(
                 sheet: sheetSize,
-                safeArea: safeArea,
+                safeArea: pageInsets,
                 margins: margins,
                 textSize: typesetting.fontSize,
                 bindsAtMiddle: readsAsABook

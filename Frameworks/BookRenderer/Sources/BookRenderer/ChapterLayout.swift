@@ -634,6 +634,39 @@ public final class ChapterLayout {
         )
     }
 
+    /// What a page was cut from, for a debug report: how much of the chapter is composed, the page the
+    /// same start cuts to now, and each line from the page's start with what the cutter reads of it.
+    public func diagnose(_ page: Page) -> String {
+        let start = page.lines.lowerBound
+        let again = cut(from: start, top: page.top, opens: false)
+        let shown = start ..< min(runEnd, start + Self.diagnosedLines)
+        let lines = shown.map { number in
+            let slug = line(number).slug
+            let flags = [
+                slug.startsParagraph ? "starts" : nil,
+                slug.endsParagraph ? "ends" : nil,
+                slug.endsWithHyphen ? "hyphen" : nil,
+                slug.isHeading ? "heading" : nil,
+                slug.isImage ? "image" : nil,
+                slug.isSceneBreak ? "scene" : nil,
+                slug.titleAir > 0 ? String(format: "air %.1f", slug.titleAir) : nil,
+            ]
+            .compactMap(\.self)
+            .joined(separator: " ")
+
+            return String(format: "  %d h=%.2f least=%.2f %@", number, slug.height, slug.leastHeight, flags)
+        }
+
+        return """
+            composed lines \(runStart)..<\(runEnd), paragraphs \(composed) of \(paragraphs.count), \
+            first \(firstLine.map(String.init) ?? "-"), end \(endLine.map(String.init) ?? "-")
+            cut again now: \(describe(again))
+            \(lines.joined(separator: "\n"))
+            """
+    }
+
+    private static let diagnosedLines = 70
+
     /// How deep a line stands on a page: less than its own for the plate that gave some up, or for the
     /// title that left its air above the top of the page.
     func depth(of number: Int, on page: Page) -> CGFloat {
