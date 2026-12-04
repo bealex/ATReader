@@ -48,14 +48,21 @@ extension ReaderScreen {
             ).runningHeadBand
             var insets = safeArea
 
-            insets.top = min(insets.top, Self.statusMiddle - band / 2)
+            insets.top = min(insets.top, statusMiddle - band / 2)
             return insets
         }
 
-        /// How far down a folding phone sets the middle of its status when its bar runs across the top, and
-        /// how far in from the right edge that status reaches.
-        static let statusMiddle: CGFloat = 46
-        static let statusReach: CGFloat = 119
+        /// Where the system lets a bar across the top stand beside its status: how far down its middle is,
+        /// and how far in from the right edge it stops, which moves with whatever the status shows.
+        var topBar: (middle: CGFloat, trailing: CGFloat)?
+
+        /// How far down the status's middle stands, and how far in from the right edge it reaches.
+        var statusMiddle: CGFloat { topBar?.middle ?? Self.statusMiddle }
+        var statusReach: CGFloat { topBar?.trailing ?? Self.statusReach }
+
+        /// The same on a system that doesn't say, measured off the open Duo's status.
+        private static let statusMiddle: CGFloat = 46
+        private static let statusReach: CGFloat = 119
 
         /// Held as an open book: on its side with the hinge part way open, a page either side of the fold.
         var readsAsABook: Bool { (isHalfOpen || Self.posesAsABook) && sheetSize.width > sheetSize.height }

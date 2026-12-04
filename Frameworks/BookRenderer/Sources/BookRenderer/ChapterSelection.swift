@@ -123,7 +123,7 @@ public extension ChapterLayout {
         var cursor = context.textRect.minY + page.top
         var result: [PlacedLine] = []
 
-        for number in page.lines {
+        for number in page.drawn {
             let allotted = depth(of: number, on: page) + (line(number).image != nil ? page.imagePadding * 2 : 0)
 
             result.append(PlacedLine(index: number, edge: cursor, height: allotted))

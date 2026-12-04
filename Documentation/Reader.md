@@ -281,8 +281,41 @@ full, so the run of breaks that closes the gap is the cheapest one and wins on i
 `Rules.plateGivesUp` is the floor: a third of its own depth. Past that it reads as a different picture
 rather than as the same one set smaller, so it keeps the page of its own and the page before it stays
 short. The cutter doesn't charge that page for the room left above the plate. Charged like any other
-shortfall, it would be shared out as a short foot on every page before the plate. A plate standing alone is left as it is, since it's got the whole page already, and text gives
-up nothing at all, or a page would quietly set its own lines tighter than the column did.
+shortfall, it would be shared out as a short foot on every page before the plate. It charges a
+twentieth of a line for each line short, enough that lines leave the plate's page to fill the one
+before, so the plate gives up less.
+
+A plate standing alone is left as it is, since it's got the whole page already, and it fills its page
+however few lines stand with it: neither the four-line minimum nor the thin-page cost counts it as a
+line. Text gives up nothing at all, or a page would quietly set its own lines tighter than the column
+did.
+
+### A plate moved out of its place
+
+Where the text before a plate too deep to join its page runs out a line or more short, the plate moves:
+
+- **Down the text**, where the lines after it can fill the page: as many as fit and break no rule, up
+  to the chapter's end. The plate opens the next page at its own size, followed by the rest.
+- **Up the text**, where they can't: the plate ends the chapter, or a heading, a scene break or another
+  picture follows it, or the lines that could come still leave the page short. The plate takes the
+  short page itself, at its own size, and the lines it stood after follow it on the next page.
+
+Cut backwards the same holds, mirrored: a page short of the plate standing just before it takes the
+lines before the plate, and the plate moves up onto the page before. Two plates in a row read
+backwards still leave the page after them short, there being no plain text on the far side to fill it.
+`PlateCasesTests` pins every arrangement both ways.
+
+A page records a moved plate three ways. `Page.heldPlate` is one in its lines that it leaves for the
+next page; `Page.raisedPlate` one in its lines that the page before set; `Page.carriedPlate` one from
+outside its lines that it sets, first where it came from before them and last where it came from after.
+A forward cut hands a held plate to the next page to carry and a carried one from ahead to the next
+page to leave out; a backward cut does the reverse. `Page.drawn` lists what a page sets, and everything
+that draws, measures, hit-tests or reads a page out goes through it.
+
+A page carrying a plate from before its lines starts where the plate does and ends no earlier than the
+page that held it, so a position kept on it reopens on the plate. A plate carried from ahead stands for
+none of the text: a page holding only that covers nothing, at the place the next page starts, so a
+position kept on it reopens on the lines the plate was set before.
 
 What the plate loses in depth it loses in width, so it keeps its shape, and it is drawn centred on the
 measure rather than on where it was first set. Four things walk a page's lines: the drawing, a tap

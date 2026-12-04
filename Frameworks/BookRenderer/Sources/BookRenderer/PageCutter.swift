@@ -36,6 +36,19 @@ struct PageCutter: Sendable {
         var isImage: Bool
         /// The line divides the scene above it from the one below, so no page may open on it.
         var isSceneBreak: Bool = false
+
+        /// A plate set on another page, which stands in this stretch taking no room and breaking no rule.
+        static func heldElsewhere(_ plate: Slug) -> Slug {
+            var slug = plate
+
+            slug.height = 0
+            slug.leastHeight = 0
+            slug.isImage = false
+            slug.startsParagraph = true
+            slug.endsParagraph = true
+            slug.endsWithHyphen = false
+            return slug
+        }
     }
 
     let slugs: [Slug]
@@ -190,7 +203,7 @@ struct PageCutter: Sendable {
     }
 
     /// The plate nearest the foot of a page with depth to spare, where the page carries one.
-    private func givingPlate(in lines: Range<Int>) -> Int? {
+    private func givingPlate(in lines: some BidirectionalCollection<Int>) -> Int? {
         lines.reversed().first { slugs[$0].isImage && slugs[$0].height > slugs[$0].leastHeight }
     }
 
@@ -211,21 +224,39 @@ struct PageCutter: Sendable {
         let endsTheChapter = reachesEnd && limit == slugs.count
         var penalty = Double(brokenRules(breakingAt: limit, from: start)) * Rules.brokenRule
 
-        if count < Rules.minimumLines, !endsTheChapter { penalty += Rules.brokenRule }
+        // A plate fills its page however few lines stand with it.
+        if count < Rules.minimumLines, !endsTheChapter, !slugs[start ..< limit].contains(where: \.isImage) {
+            penalty += Rules.brokenRule
+        }
 
         guard
             !endsTheChapter,
             !opens
         else {
-            return penalty + Double(max(0, Rules.shortLastPage + 1 - count)) * Rules.thinLastPage
+            let hasPlate = slugs[start ..< limit].contains(where: \.isImage)
+
+            return penalty + (hasPlate ? 0 : Double(max(0, Rules.shortLastPage + 1 - count)) * Rules.thinLastPage)
         }
 
         // The room a plate too deep to join this page leaves above it is the plate's, and charging it would
         // share it out as a short foot on every page before.
-        if plateTakesItsOwnPage(after: limit, from: start, used: used, available: available) { return penalty }
+        if plateTakesItsOwnPage(after: limit, from: start, used: used, available: available)
+                || plateTakesItsOwnPage(before: start, to: limit, used: used, available: available) {
+            return penalty + Double(max(0, (available - used) / referenceLineHeight)) * Rules.shortBeforePlate
+        }
 
         let short = Double((available - used) / referenceLineHeight)
         return penalty + short * short
+    }
+
+    /// The mirror for a page cut backwards: the line before it is a plate that would not fit above its
+    /// lines however far it gave up its depth.
+    private func plateTakesItsOwnPage(before start: Int, to limit: Int, used: CGFloat, available: CGFloat) -> Bool {
+        guard start > 0, slugs[start - 1].isImage else { return false }
+
+        let squeeze = CGFloat(limit - start) * ChapterLayout.Rules.tightening
+
+        return used + slugs[start - 1].leastHeight > available + squeeze
     }
 
     /// True where the line after a page is a plate that would not fit under the page's lines however
@@ -284,6 +315,112 @@ struct PageCutter: Sendable {
         return limit - heading <= Rules.linesAfterHeading
     }
 
+    // MARK: - A plate moved down the text
+
+    /// Where a page short of a plate that won't join it ends once the lines after the plate fill it, the
+    /// plate moving down the text to open the next page; nothing where no line after it can come.
+    ///
+    /// The lines come in order up to what fits, and the page breaks after as many of them as break no
+    /// rule. Only plain text comes forward: a heading, a scene break or another picture keeps its place.
+    func floatedEnd(from start: Int, to limit: Int, room: CGFloat) -> Int? {
+        guard
+            limit < slugs.count,
+            slugs[limit].isImage,
+            !slugs[start ..< limit].contains(where: \.isImage)
+        else { return nil }
+
+        var used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+
+        guard
+            room - used >= referenceLineHeight,
+            plateTakesItsOwnPage(after: limit, from: start, used: used, available: room)
+        else { return nil }
+
+        var candidates: [(end: Int, broken: Int)] = []
+        var end = limit + 1
+        // A break needs the line after it to be judged, except at the chapter's end, which is no break.
+        let last = reachesEnd ? slugs.count : slugs.count - 1
+
+        while end < last, isPlainText(slugs[end]) {
+            used += slugs[end].height
+
+            let squeeze = CGFloat(end - start - 1) * ChapterLayout.Rules.tightening
+
+            guard used <= room + squeeze else { break }
+
+            end += 1
+            candidates.append((end, end == slugs.count ? 0 : brokenRules(breakingAt: end, from: start)))
+        }
+
+        let fewest = candidates.map(\.broken).min()
+
+        // Lines that still leave the page short only move the plate further from its text; moving it
+        // up the text fills the page instead.
+        guard
+            let chosen = candidates.last(where: { $0.broken == fewest }),
+            room - (slugs[start ..< chosen.end].reduce(CGFloat(0)) { $0 + $1.height } - slugs[limit].height)
+                < referenceLineHeight
+        else { return nil }
+
+        return chosen.end
+    }
+
+    /// True where a page short of a plate that won't join it can't be filled from after the plate, so
+    /// the plate moves up the text instead: it takes this page, and the lines come after it.
+    func raises(from start: Int, to limit: Int, room: CGFloat) -> Bool {
+        guard
+            limit > start,
+            limit < slugs.count,
+            slugs[limit].isImage,
+            slugs[limit].height <= room,
+            !slugs[start ..< limit].contains(where: \.isImage)
+        else { return false }
+
+        let used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+
+        return room - used >= referenceLineHeight
+            && plateTakesItsOwnPage(after: limit, from: start, used: used, available: room)
+    }
+
+    /// Where a page cut backwards to `limit` starts once the lines before the plate above it fill it,
+    /// the plate moving up the text onto the page before; nothing where none can come.
+    ///
+    /// The mirror of ``floatedEnd(from:to:room:)``, for a page short of the plate standing just before it.
+    func raisedStart(from start: Int, to limit: Int, room: CGFloat) -> Int? {
+        let plate = start - 1
+
+        guard plate >= 0, slugs[plate].isImage, !slugs[start ..< limit].contains(where: \.isImage) else { return nil }
+
+        var used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+        let squeeze = CGFloat(limit - start) * ChapterLayout.Rules.tightening
+
+        guard room - used >= referenceLineHeight, used + slugs[plate].leastHeight > room + squeeze else { return nil }
+
+        var candidates: [(start: Int, broken: Int)] = []
+        var first = plate
+        // The chapter's first line opens a page whatever stands before it.
+        let lowest = reachesStart ? 0 : 1
+
+        while first > lowest, isPlainText(slugs[first - 1]) {
+            used += slugs[first - 1].height
+
+            let squeeze = CGFloat(limit - first) * ChapterLayout.Rules.tightening
+
+            guard used <= room + squeeze else { break }
+
+            first -= 1
+            candidates.append((first, first == 0 ? 0 : brokenRules(breakingAt: first, from: max(0, first - 1))))
+        }
+
+        let fewest = candidates.map(\.broken).min()
+
+        return candidates.last { $0.broken == fewest }?.start
+    }
+
+    private func isPlainText(_ slug: Slug) -> Bool {
+        !slug.isImage && !slug.isHeading && !slug.isSceneBreak && slug.titleAir == 0
+    }
+
     // MARK: - What is left over
 
     /// The page over `lines`, with its spare room shared out.
@@ -291,16 +428,29 @@ struct PageCutter: Sendable {
     /// A page that ends the chapter keeps its ragged foot: the text stops where the chapter stops. One
     /// that opens the chapter from behind and is short of more than its gaps can take up sinks instead,
     /// its lines standing at the foot so they run straight on to the page after it.
-    func page(_ lines: Range<Int>, room: CGFloat, endsTheChapter: Bool, opensTheChapter: Bool) -> ChapterLayout.Page {
+    /// - Parameters:
+    ///   - held: a plate among the lines that the next page sets, which this one leaves out.
+    ///   - raised: a plate among the lines that the page before set, which this one leaves out.
+    func page(
+        _ lines: Range<Int>,
+        room: CGFloat,
+        endsTheChapter: Bool,
+        opensTheChapter: Bool,
+        holding held: Int? = nil,
+        raising raised: Int? = nil
+    ) -> ChapterLayout.Page {
         typealias Rules = ChapterLayout.Rules
 
         var page = ChapterLayout.Page(lines: lines)
 
+        page.heldPlate = held
+        page.raisedPlate = raised
         page.plate = plate(on: page, available: room)
 
+        let drawn = page.drawn
         let spread = spacing(for: page, available: room, endsTheChapter: endsTheChapter)
-        let gaps = CGFloat(max(0, lines.count - 1))
-        let used = lines.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
+        let gaps = CGFloat(max(0, drawn.count - 1))
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
         let sinks = opensTheChapter && !endsTheChapter && room - used > gaps * Rules.loosening
 
         guard
@@ -326,8 +476,9 @@ struct PageCutter: Sendable {
     private func spacing(for page: ChapterLayout.Page, available: CGFloat, endsTheChapter: Bool) -> Spacing {
         typealias Rules = ChapterLayout.Rules
 
-        let gaps = page.lines.count - 1
-        let used = page.lines.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
+        let drawn = page.drawn
+        let gaps = drawn.count - 1
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
         let slack = available - used
         // Everywhere but the end of a chapter the lines take their share first, so a page of text
         // carrying a picture comes down to the same depth as every other page.
@@ -350,10 +501,12 @@ struct PageCutter: Sendable {
     private func plate(on page: ChapterLayout.Page, available: CGFloat) -> ChapterLayout.Page.Plate? {
         typealias Rules = ChapterLayout.Rules
 
-        guard page.lines.count > 1, let plate = givingPlate(in: page.lines) else { return nil }
+        let drawn = page.drawn
 
-        let used = page.lines.reduce(CGFloat(0)) { $0 + slugs[$1].height }
-        let room = available + CGFloat(page.lines.count - 1) * Rules.tightening
+        guard drawn.count > 1, let plate = givingPlate(in: drawn) else { return nil }
+
+        let used = drawn.reduce(CGFloat(0)) { $0 + slugs[$1].height }
+        let room = available + CGFloat(drawn.count - 1) * Rules.tightening
 
         guard used > room else { return nil }
 
@@ -377,9 +530,11 @@ struct PageCutter: Sendable {
     /// through the page, so only a picture at the end of one has any of that room under it to be
     /// centred in. A picture with the chapter's last words below it already sits where it belongs.
     private func picturesTakingTheRoom(on page: ChapterLayout.Page, endsTheChapter: Bool) -> Int {
-        guard endsTheChapter else { return page.lines.count { slugs[$0].isImage } }
+        let drawn = page.drawn
 
-        return page.lines.reversed().prefix { slugs[$0].isImage }.count
+        guard endsTheChapter else { return drawn.count { slugs[$0].isImage } }
+
+        return drawn.reversed().prefix { slugs[$0].isImage }.count
     }
 }
 

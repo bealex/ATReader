@@ -125,7 +125,7 @@ extension ReaderScreen {
             .padding(
                 .trailing,
                 stage.safeArea.trailing
-                    + (stage.keepsStatusInACorner ? Stage.statusReach + Design.Space.large : Design.Space.extraLarge)
+                    + (stage.keepsStatusInACorner ? stage.statusReach + Design.Space.large : Design.Space.extraLarge)
             )
             .padding(.top, top)
             .ignoresSafeArea()

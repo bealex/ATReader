@@ -30,7 +30,9 @@ public struct BookPage: Identifiable, Equatable {
         public let layout: ChapterLayout
         public let page: ChapterLayout.Page
 
-        public var id: String { "\(layout.chapterId).\(page.lines.lowerBound)" }
+        public var id: String {
+            "\(layout.chapterId).\(page.lines.lowerBound)" + (page.carriedPlate.map { "+\($0)" } ?? "")
+        }
 
         public static func == (lhs: Piece, rhs: Piece) -> Bool {
             lhs.layout === rhs.layout && lhs.page == rhs.page
@@ -188,7 +190,13 @@ public final class BookLayout {
                 guard
                     last.layout.ends(last.page)
                 else {
-                    return await filling(last.layout, at: index, from: last.page.lines.upperBound)
+                    return await filling(
+                        last.layout,
+                        at: index,
+                        from: last.page.lines.upperBound,
+                        carrying: last.page.heldPlate,
+                        holding: last.page.raisesForward
+                    )
                 }
 
                 return await opening(at: index + 1)
@@ -209,7 +217,13 @@ public final class BookLayout {
                 guard
                     first.layout.opens(first.page)
                 else {
-                    return await emptying(first.layout, at: index, to: first.page.lines.lowerBound)
+                    return await emptying(
+                        first.layout,
+                        at: index,
+                        to: first.page.lines.lowerBound,
+                        holding: first.page.lowersBackward,
+                        raising: first.page.raisedPlate
+                    )
                 }
 
                 return await closing(before: index)
@@ -234,9 +248,16 @@ public final class BookLayout {
 
         var wanted = Set(positions)
         var found: [Int: PagePlace] = [:]
+        var previous: ChapterLayout.Page?
 
         while !wanted.isEmpty {
-            let page = await layout.page(from: line, top: 0, opens: line == layout.firstLine)
+            let page = await layout.page(
+                from: line,
+                top: 0,
+                opens: line == layout.firstLine,
+                carrying: previous?.heldPlate,
+                holding: previous?.raisesForward
+            )
             let start = layout.startOffset(of: page)
             let end = max(layout.endOffset(of: page), start + 1)
 
@@ -250,6 +271,7 @@ public final class BookLayout {
             if layout.ends(page) { break }
 
             line = page.lines.upperBound
+            previous = page
         }
 
         return found
@@ -318,13 +340,29 @@ public final class BookLayout {
     }
 
     /// The page that starts on a line, with every chapter that runs on under the end of the one before.
-    private func filling(_ layout: ChapterLayout, at index: Int, from start: Int) async -> BookPage {
+    ///
+    /// - Parameters:
+    ///   - carried: a plate the page before held back, which this one sets first.
+    ///   - held: a plate the page before set ahead of its place, which this one leaves out.
+    private func filling(
+        _ layout: ChapterLayout,
+        at index: Int,
+        from start: Int,
+        carrying carried: Int? = nil,
+        holding held: Int? = nil
+    ) async -> BookPage {
         layouts[layout.chapterId] = layout
 
         var pieces = [
             BookPage.Piece(
                 layout: layout,
-                page: await layout.page(from: start, top: 0, opens: start == layout.firstLine)
+                page: await layout.page(
+                    from: start,
+                    top: 0,
+                    opens: start == layout.firstLine && carried == nil,
+                    carrying: carried,
+                    holding: held
+                )
             )
         ]
         var at = index
@@ -365,13 +403,29 @@ public final class BookLayout {
     /// A chapter's opening cut from behind stands on a page of its own, at the foot of it where it is
     /// short. Where the chapter may run on, the end of the chapter before takes the room above instead,
     /// as it would have read forwards.
-    private func emptying(_ layout: ChapterLayout, at index: Int, to limit: Int) async -> BookPage {
+    ///
+    /// - Parameters:
+    ///   - held: a plate the page after sets first, which this one leaves out.
+    ///   - raised: a plate the page after left out, which this one sets at its foot.
+    private func emptying(
+        _ layout: ChapterLayout,
+        at index: Int,
+        to limit: Int,
+        holding held: Int? = nil,
+        raising raised: Int? = nil
+    ) async -> BookPage {
         layouts[layout.chapterId] = layout
 
         var pieces = [
             BookPage.Piece(
                 layout: layout,
-                page: await layout.page(to: limit, room: context.textSize.height, opens: true)
+                page: await layout.page(
+                    to: limit,
+                    room: context.textSize.height,
+                    opens: true,
+                    holding: held,
+                    raising: raised
+                )
             )
         ]
         var at = index

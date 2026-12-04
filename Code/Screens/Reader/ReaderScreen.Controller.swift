@@ -39,6 +39,9 @@ extension ReaderScreen {
         private let pickFeedback = UISelectionFeedbackGenerator()
         private let firstPickFeedback = UIImpactFeedbackGenerator(style: .medium)
         private var pickedId: String?
+        /// Stands where the system lets a bar across the top stand beside its status. The region follows
+        /// whatever the status shows, a Live Activity included, and a change to it lays the reader out again.
+        private var topBarStand: UIView?
         private var shownStatusBar: (Bool, UIStatusBarStyle)?
         /// Until the screen has arrived, the sheets either side are set out a frame or two after the one in
         /// front, so a book being opened never lays out three sheets in one frame.
@@ -76,6 +79,23 @@ extension ReaderScreen {
                     if self.stage.hasHinge != (update.hinge != nil) { self.stage.hasHinge = update.hinge != nil }
                     if self.stage.isHalfOpen != isHalfOpen { self.stage.isHalfOpen = isHalfOpen }
                 })
+            }
+
+            if #available(iOS 27.1, *) {
+                let guide = view.layoutGuide(for: .bar(onEdge: UIRectEdge.top, extent: Design.Size.touch))
+                let stand = UIView()
+
+                stand.isHidden = true
+                stand.isUserInteractionEnabled = false
+                stand.translatesAutoresizingMaskIntoConstraints = false
+                view.addSubview(stand)
+                NSLayoutConstraint.activate([
+                    stand.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+                    stand.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+                    stand.topAnchor.constraint(equalTo: guide.topAnchor),
+                    stand.bottomAnchor.constraint(equalTo: guide.bottomAnchor),
+                ])
+                topBarStand = stand
             }
 
             turner.frame = view.bounds
@@ -359,6 +379,15 @@ extension ReaderScreen {
 
             if stage.band != band { stage.band = band }
             if stage.safeArea != safeArea { stage.safeArea = safeArea }
+            if band == .top, let bar = topBarStand, bar.bounds.width > 0 {
+                let frame = bar.convert(bar.bounds, to: window)
+                let topBar = (middle: frame.midY, trailing: window.bounds.width - frame.maxX)
+
+                if stage.topBar.map({ $0 != topBar }) ?? true { stage.topBar = topBar }
+            } else if stage.topBar != nil {
+                stage.topBar = nil
+            }
+
             if stage.sheetSize != window.bounds.size {
                 stage.sheetSize = window.bounds.size
                 stage.settings.adopt(stage.screen)

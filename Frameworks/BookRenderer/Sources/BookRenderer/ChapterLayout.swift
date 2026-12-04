@@ -118,6 +118,9 @@ public final class ChapterLayout {
         /// it give a little back is what closes that gap. Below this it is small enough to read as a
         /// different picture, so it takes the page of its own instead.
         static let plateGivesUp: CGFloat = 0.3
+        /// What each line a page falls short of a plate too deep to join it costs. Far below a line squared,
+        /// so the loss stays on that page, but enough that a line comes off the plate's page to fill it.
+        static let shortBeforePlate: Double = 0.05
     }
 
     /// One page's worth of a chapter: the lines it carries, and where and how they stand.
@@ -139,6 +142,29 @@ public final class ChapterLayout {
         var plate: Plate?
         /// The page opens on the chapter's title, which leaves most of its air above the top edge.
         var trimsTitle = false
+        /// A plate among the page's lines that it leaves for the next page, which sets it first.
+        var heldPlate: Int?
+        /// A plate among the page's lines that the page before set at its foot, ahead of its place.
+        var raisedPlate: Int?
+        /// A plate from outside the page's lines that it sets: first where it came from before them,
+        /// held back by the page before; last where it came from after them, ahead of its place.
+        var carriedPlate: Int?
+
+        /// The carried plate, where it came from after the page's lines: the next page leaves it out.
+        var raisesForward: Int? { carriedPlate.flatMap { $0 >= lines.upperBound ? $0 : nil } }
+
+        /// The carried plate, where it came from before the page's lines: the page before left it out.
+        var lowersBackward: Int? { carriedPlate.flatMap { $0 < lines.lowerBound ? $0 : nil } }
+
+        /// The lines the page sets, top to bottom.
+        var drawn: [Int] {
+            let own = lines.filter { $0 != heldPlate && $0 != raisedPlate }
+
+            if let lowered = lowersBackward { return [ lowered ] + own }
+            if let raised = raisesForward { return own + [ raised ] }
+
+            return own
+        }
     }
 
     public nonisolated let chapterId: Int
@@ -450,11 +476,20 @@ public final class ChapterLayout {
 
     /// The page that starts at line `start`, `top` points down the text.
     ///
-    /// - Parameter opens: the page opens on the chapter's title, so the air above the title can go.
-    func page(from start: Int, top: CGFloat, opens: Bool) async -> Page {
+    /// - Parameters:
+    ///   - opens: the page opens on the chapter's title, so the air above the title can go.
+    ///   - carried: a plate the page before held back, which this page sets first.
+    ///   - held: a plate the page before set ahead of its place, which this page leaves out.
+    func page(
+        from start: Int,
+        top: CGFloat,
+        opens: Bool,
+        carrying carried: Int? = nil,
+        holding held: Int? = nil
+    ) async -> Page {
         await compose(from: start, covering: horizon(for: context.textSize.height - top))
 
-        let page = cut(from: start, top: top, opens: opens)
+        let page = cut(from: start, top: top, opens: opens, carrying: carried, holding: held)
 
         await readyPictures(on: page)
         return page
@@ -462,12 +497,21 @@ public final class ChapterLayout {
 
     /// The page that ends just before line `limit`, `room` deep.
     ///
-    /// - Parameter opens: where the page turns out to open the chapter, it opens it at the top of a
-    ///   page rather than under the end of the chapter before.
-    func page(to limit: Int, room: CGFloat, opens: Bool) async -> Page {
+    /// - Parameters:
+    ///   - opens: where the page turns out to open the chapter, it opens it at the top of a page rather
+    ///     than under the end of the chapter before.
+    ///   - held: a plate the page after sets first, which this page leaves out.
+    ///   - raised: a plate from after `limit` that the page after left out, which this page sets last.
+    func page(
+        to limit: Int,
+        room: CGFloat,
+        opens: Bool,
+        holding held: Int? = nil,
+        raising raised: Int? = nil
+    ) async -> Page {
         await compose(to: limit, covering: horizon(for: room))
 
-        let page = cut(to: limit, room: room, opens: opens)
+        let page = cut(to: limit, room: room, opens: opens, holding: held, raising: raised)
 
         await readyPictures(on: page)
         return page
@@ -477,62 +521,140 @@ public final class ChapterLayout {
     private func readyPictures(on page: Page) async {
         let scale = UITraitCollection.current.displayScale
         let inPageColours = context.style.palette.isMonochrome
-        let wanted = page.lines.compactMap { number in
+        let wanted = page.drawn.compactMap { number in
             line(number).image.map { ($0, pictureSize(of: number, on: page)) }
         }
 
         for (picture, size) in wanted { await picture.ready(fitting: size, at: scale, inPageColours: inPageColours) }
     }
 
-    private func cut(from start: Int, top: CGFloat, opens: Bool) -> Page {
+    private func cut(
+        from start: Int,
+        top: CGFloat,
+        opens: Bool,
+        carrying carried: Int? = nil,
+        holding held: Int? = nil
+    ) -> Page {
         let room = context.textSize.height - top
         var reach = start
-        var covered: CGFloat = 0
+        var covered = carried.map { line($0).height } ?? 0
 
         while reach < runEnd, covered < horizon(for: room) {
-            covered += line(reach).height
+            covered += reach == held ? 0 : line(reach).height
             reach += 1
         }
 
-        let cutting = cutter(over: start ..< reach, trimsTitle: opens)
-        let limit = cutting.end(from: 0, room: room)
+        let shift = carried == nil ? 0 : 1
+        let cutting = cutter(over: start ..< reach, trimsTitle: opens, carrying: carried, holding: held)
+        var limit = cutting.end(from: 0, room: room)
+        let trimsTitle = opens && start == firstLine
+
+        // The lines a plate was set ahead of stay on the page that follows it, however the break falls.
+        if let held, held >= start, held < reach { limit = max(limit, held - start + shift + 1) }
+
+        if carried == nil {
+            if let floated = cutting.floatedEnd(from: 0, to: limit, room: room) {
+                let page = cutting.page(
+                    0 ..< floated,
+                    room: room,
+                    endsTheChapter: cutting.reachesEnd && floated == cutting.slugs.count,
+                    opensTheChapter: false,
+                    holding: limit,
+                    raising: held.map { $0 - start }
+                )
+
+                return placed(page, from: start, top: top, trimsTitle: trimsTitle)
+            }
+
+            // One plate moved ahead of its place at a time: a page already leaving one out keeps the next.
+            if held == nil, cutting.raises(from: 0, to: limit, room: room) {
+                let alone = cutting.page(limit ..< limit + 1, room: room, endsTheChapter: false, opensTheChapter: false)
+                var page = placed(alone, from: start, top: top, trimsTitle: false)
+
+                page.carriedPlate = start + limit
+                page.lines = start ..< start
+                return page
+            }
+        }
+
         let page = cutting.page(
             0 ..< limit,
             room: room,
             endsTheChapter: cutting.reachesEnd && limit == cutting.slugs.count,
-            opensTheChapter: false
+            opensTheChapter: false,
+            raising: held.flatMap { $0 >= start && $0 - start + shift < limit ? $0 - start + shift : nil }
         )
 
-        return placed(page, from: start, top: top, trimsTitle: opens && start == firstLine)
+        return placed(page, from: start - shift, top: top, trimsTitle: trimsTitle, carrying: carried)
     }
 
-    private func cut(to limit: Int, room: CGFloat, opens: Bool) -> Page {
+    private func cut(
+        to limit: Int,
+        room: CGFloat,
+        opens: Bool,
+        holding held: Int? = nil,
+        raising raised: Int? = nil
+    ) -> Page {
         var from = limit
-        var covered: CGFloat = 0
+        var covered = raised.map { line($0).height } ?? 0
 
         while from > runStart, covered < horizon(for: room) {
             from -= 1
-            covered += line(from).height
+            covered += from == held ? 0 : line(from).height
         }
 
         // The line after the page comes along where there is one, so the break at its foot can be judged.
-        let past = limit < runEnd ? limit + 1 : limit
-        let cutting = cutter(over: from ..< past, trimsTitle: opens)
-        let local = limit - from
+        // A plate set at the foot stands in for it.
+        let past = raised == nil && limit < runEnd ? limit + 1 : limit
+        let cutting = cutter(over: from ..< past, trimsTitle: opens, holding: held, appending: raised)
+        let local = limit - from + (raised == nil ? 0 : 1)
         let start = cutting.start(to: local, room: room)
         let opensTheChapter = cutting.reachesStart && start == 0
+        let heldHere = held.flatMap { $0 >= from + start && $0 < limit ? $0 - from : nil }
+
+        if held == nil, raised == nil, let raisedStart = cutting.raisedStart(from: start, to: local, room: room) {
+            let page = cutting.page(
+                raisedStart ..< local,
+                room: room,
+                endsTheChapter: limit == endLine,
+                opensTheChapter: cutting.reachesStart && raisedStart == 0,
+                raising: start - 1
+            )
+
+            return placed(page, from: from, top: 0, trimsTitle: opens && cutting.reachesStart && raisedStart == 0)
+        }
+
         let page = cutting.page(
             start ..< local,
             room: room,
-            endsTheChapter: limit == endLine,
-            opensTheChapter: opensTheChapter
+            endsTheChapter: raised == nil && limit == endLine,
+            opensTheChapter: opensTheChapter,
+            holding: heldHere
         )
+        var placed = placed(page, from: from, top: 0, trimsTitle: opens && opensTheChapter)
 
-        return placed(page, from: from, top: 0, trimsTitle: opens && opensTheChapter)
+        if let raised {
+            placed.lines = placed.lines.lowerBound ..< max(placed.lines.lowerBound, limit)
+            placed.carriedPlate = raised
+            placed.plate = nil
+        }
+
+        return placed
     }
 
     /// A cutter over a stretch of composed lines.
-    private func cutter(over numbers: Range<Int>, trimsTitle: Bool) -> PageCutter {
+    ///
+    /// - Parameters:
+    ///   - carried: a plate set ahead of the stretch, as the first slug.
+    ///   - held: a plate in the stretch that stands on another page, so it takes no room on this one.
+    ///   - raised: a plate from past the stretch, set at its foot, as the last slug.
+    private func cutter(
+        over numbers: Range<Int>,
+        trimsTitle: Bool,
+        carrying carried: Int? = nil,
+        holding held: Int? = nil,
+        appending raised: Int? = nil
+    ) -> PageCutter {
         let style = context.style
         var slugs = numbers.map { line($0).slug }
 
@@ -541,23 +663,46 @@ public final class ChapterLayout {
             slugs[first - numbers.lowerBound].leastHeight -= titleTrim
         }
 
+        if let held, numbers.contains(held) {
+            slugs[held - numbers.lowerBound] = .heldElsewhere(slugs[held - numbers.lowerBound])
+        }
+
+        // A plate moved out of its place keeps its size: making room for it is what the move was for.
+        let whole = { (number: Int) -> PageCutter.Slug in
+            var plate = self.line(number).slug
+
+            plate.leastHeight = plate.height
+            return plate
+        }
+
+        if let carried { slugs.insert(whole(carried), at: 0) }
+        if let raised { slugs.append(whole(raised)) }
+
         return PageCutter(
             slugs: slugs,
             depth: context.textSize.height,
             pageLine: style.pageLine,
             referenceLineHeight: max(1, style.fontSize + style.lineSpacing),
-            reachesEnd: numbers.upperBound == endLine,
-            reachesStart: numbers.lowerBound == firstLine
+            reachesEnd: raised == nil && numbers.upperBound == endLine,
+            reachesStart: carried == nil && numbers.lowerBound == firstLine
         )
     }
 
-    /// A page the cutter made over a stretch starting at line `base`, as it stands in the chapter.
-    private func placed(_ cut: Page, from base: Int, top: CGFloat, trimsTitle: Bool) -> Page {
+    /// A page the cutter made over a stretch whose slug `i` is line `base + i`, as it stands in the
+    /// chapter. Where a plate was carried, it is slug nought and the stretch starts at slug one.
+    private func placed(_ cut: Page, from base: Int, top: CGFloat, trimsTitle: Bool, carrying carried: Int? = nil)
+        -> Page
+    {
         var page = cut
+        let inChapter = { (slug: Int) in slug == 0 ? carried ?? base : slug + base }
+        let first = cut.lines.lowerBound + (carried == nil ? 0 : 1)
 
-        page.lines = cut.lines.lowerBound + base ..< cut.lines.upperBound + base
+        page.lines = first + base ..< max(first, cut.lines.upperBound) + base
         page.top = cut.top + top
-        page.plate = cut.plate.map { Page.Plate(line: $0.line + base, height: $0.height) }
+        page.plate = cut.plate.map { Page.Plate(line: inChapter($0.line), height: $0.height) }
+        page.heldPlate = cut.heldPlate.map(inChapter)
+        page.raisedPlate = cut.raisedPlate.map(inChapter)
+        page.carriedPlate = carried
         page.trimsTitle = trimsTitle
         return page
     }
@@ -569,12 +714,20 @@ public final class ChapterLayout {
         var pages: [Page] = []
         var start = first
         var top = top
+        var previous: Page?
 
         while start < end {
-            let page = cut(from: start, top: top, opens: start == first && top == 0)
+            let page = cut(
+                from: start,
+                top: top,
+                opens: start == first && top == 0,
+                carrying: previous?.heldPlate,
+                holding: previous?.raisesForward
+            )
 
             pages.append(page)
             start = page.lines.upperBound
+            previous = page
             top = 0
         }
 
@@ -596,18 +749,21 @@ public final class ChapterLayout {
     }
 
     /// True where a page carries the chapter's last line.
-    func ends(_ page: Page) -> Bool { page.lines.upperBound == endLine }
+    ///
+    /// Never one holding a plate back, since the plate is still to come on the page after.
+    func ends(_ page: Page) -> Bool { page.lines.upperBound == endLine && page.heldPlate == nil }
 
     /// True where a page carries the chapter's first line.
     func opens(_ page: Page) -> Bool { page.lines.lowerBound == firstLine }
 
     /// How far down the text a page's lines reach, the room above them included.
     public func bottom(of page: Page) -> CGFloat {
-        let depths = page.lines.reduce(CGFloat(0)) { total, number in
+        let drawn = page.drawn
+        let depths = drawn.reduce(CGFloat(0)) { total, number in
             total + depth(of: number, on: page) + (line(number).image != nil ? page.imagePadding * 2 : 0)
         }
 
-        return page.top + depths + CGFloat(max(0, page.lines.count - 1)) * page.leading
+        return page.top + depths + CGFloat(max(0, drawn.count - 1)) * page.leading
     }
 
     /// A page's shape in numbers, and the measure it was cut against, for a debug report.
@@ -630,7 +786,11 @@ public final class ChapterLayout {
             style.fontSize,
             style.lineSpacing,
             opens(page) ? ", opens the chapter" : "",
-            ends(page) ? ", ends the chapter" : ""
+            (ends(page) ? ", ends the chapter" : "")
+                + (page.heldPlate.map { ", holds plate \($0) back" } ?? "")
+                + (page.raisedPlate.map { ", plate \($0) set before it" } ?? "")
+                + (page.lowersBackward.map { ", sets plate \($0) first" } ?? "")
+                + (page.raisesForward.map { ", sets plate \($0) ahead of its place" } ?? "")
         )
     }
 
@@ -638,7 +798,7 @@ public final class ChapterLayout {
     /// same start cuts to now, and each line from the page's start with what the cutter reads of it.
     public func diagnose(_ page: Page) -> String {
         let start = page.lines.lowerBound
-        let again = cut(from: start, top: page.top, opens: false)
+        let again = cut(from: start, top: page.top, opens: false, carrying: page.lowersBackward)
         let shown = start ..< min(runEnd, start + Self.diagnosedLines)
         let lines = shown.map { number in
             let slug = line(number).slug
@@ -731,11 +891,18 @@ public final class ChapterLayout {
     public var sourceLength: Int { sourceOffset(text.length) }
 
     /// Where a page starts, counted the way a reading position is.
-    public func startOffset(of page: Page) -> Int { sourceOffset(line(page.lines.lowerBound).characters.location) }
+    public func startOffset(of page: Page) -> Int { sourceOffset(range(of: page).location) }
 
-    /// Where a page stops, counted the way a reading position is.
+    /// Where a page stops, counted the way a reading position is. A page setting a plate held back
+    /// stops no earlier than the page that held it, whose last lines came from after the plate.
     public func endOffset(of page: Page) -> Int {
-        sourceOffset(NSMaxRange(line(page.lines.upperBound - 1).characters))
+        var end = NSMaxRange(range(of: page))
+
+        if page.lowersBackward != nil, page.lines.lowerBound > runStart {
+            end = max(end, NSMaxRange(line(page.lines.lowerBound - 1).characters))
+        }
+
+        return sourceOffset(end)
     }
 
     /// Which of the pages of a chapter laid out whole a reading position falls on.
@@ -746,11 +913,46 @@ public final class ChapterLayout {
     }
 
     /// The stretch of the text a page covers.
+    ///
+    /// A plate set ahead of its place stands for none of it: the page covers its own lines, and a page
+    /// holding nothing else covers nothing, at the place the next page starts.
     func range(of page: Page) -> NSRange {
-        let first = line(page.lines.lowerBound).characters
-        let last = line(page.lines.upperBound - 1).characters
+        let drawn = page.drawn.filter { $0 != page.raisesForward }.map { line($0).characters }
 
-        return NSRange(location: first.location, length: NSMaxRange(last) - first.location)
+        guard
+            let start = drawn.map(\.location).min(),
+            let end = drawn.map(NSMaxRange).max()
+        else {
+            let at = page.lines.lowerBound < runEnd ? line(page.lines.lowerBound).characters.location : text.length
+
+            return NSRange(location: at, length: 0)
+        }
+
+        return NSRange(location: start, length: end - start)
+    }
+
+    /// The stretches of text a page sets, in the order it sets them: one, or more where a plate stands
+    /// out of its place in the text.
+    func segments(of page: Page) -> [NSRange] {
+        var segments: [NSRange] = []
+        var previous: Int?
+
+        for number in page.drawn {
+            let characters = line(number).characters
+
+            if let last = segments.last, previous == number - 1 {
+                segments[segments.count - 1] = NSRange(
+                    location: last.location,
+                    length: NSMaxRange(characters) - last.location
+                )
+            } else {
+                segments.append(characters)
+            }
+
+            previous = number
+        }
+
+        return segments
     }
 
     /// A position is counted in the text as it arrived, not in the text as it was set.
@@ -823,7 +1025,7 @@ public final class ChapterLayout {
 
     /// The lines that fall on a page, in the order they were set.
     public func typesetLines(on page: Page) -> [TypesetLine] {
-        page.lines.map { number in
+        page.drawn.map { number in
             var typeset = described(line(number))
 
             typeset.height = depth(of: number, on: page)
@@ -858,7 +1060,7 @@ public final class ChapterLayout {
     /// What decides whether a chapter may share the page the one before it ended on: the free space
     /// says nothing on its own, because a heading is far taller than the lines it is measured in.
     public func bodyLineCount(on page: Page) -> Int {
-        page.lines.count { !line($0).isHeading }
+        page.drawn.count { !line($0).isHeading }
     }
 
     /// A line's CoreText line, set from the chapter's own text the first time anything asks for it.
@@ -891,7 +1093,7 @@ public final class ChapterLayout {
         drawing.saveGState()
         drawing.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
 
-        for number in page.lines {
+        for number in page.drawn {
             let line = self.line(number)
 
             if let picture = line.image {
@@ -974,7 +1176,7 @@ public final class ChapterLayout {
 
     /// Every table a page sets out, in the order they stand on it.
     public func tables(on page: Page) -> [BookTable] {
-        page.lines.compactMap { number in
+        page.drawn.compactMap { number in
             guard line(number).image != nil else { return nil }
 
             return text.attribute(.bookTable, at: line(number).characters.location, effectiveRange: nil) as? BookTable
@@ -1023,7 +1225,7 @@ public final class ChapterLayout {
     public func notes(on page: Page) -> [String] {
         var result: [String] = []
 
-        for number in page.lines {
+        for number in page.drawn {
             guard let runs = drawnLine(number).flatMap({ CTLineGetGlyphRuns($0) as? [CTRun] }) else { continue }
 
             for glyphs in runs {
@@ -1110,7 +1312,13 @@ public final class ChapterLayout {
         // Without stripping them, VoiceOver reads a page full of soft hyphens. A picture is drawn and
         // so invisible to it, and is named instead: the page says one is there rather than skipping it.
         // A table is read out whole.
-        let shown = NSMutableAttributedString(attributedString: text.attributedSubstring(from: range(of: page)))
+        let shown = NSMutableAttributedString()
+
+        for (index, segment) in segments(of: page).enumerated() {
+            if index > 0 { shown.append(NSAttributedString(string: "\n")) }
+
+            shown.append(text.attributedSubstring(from: segment))
+        }
 
         let whole = NSRange(location: 0, length: shown.length)
 
