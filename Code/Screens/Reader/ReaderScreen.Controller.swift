@@ -42,6 +42,8 @@ extension ReaderScreen {
         /// Stands where the system lets a bar across the top stand beside its status. The region follows
         /// whatever the status shows, a Live Activity included, and a change to it lays the reader out again.
         private var topBarStand: UIView?
+        /// The region as a reader last measured it standing whole, for the next one to open with.
+        private static var lastTopBar: (middle: CGFloat, trailing: CGFloat)?
         private var shownStatusBar: (Bool, UIStatusBarStyle)?
         /// Until the screen has arrived, the sheets either side are set out a frame or two after the one in
         /// front, so a book being opened never lays out three sheets in one frame.
@@ -76,7 +78,8 @@ extension ReaderScreen {
 
                     guard let self else { return }
 
-                    if self.stage.hasHinge != (update.hinge != nil) { self.stage.hasHinge = update.hinge != nil }
+                    // An update can come before the hinge is known; a device that has one keeps it.
+                    if update.hinge != nil, !self.stage.hasHinge { self.stage.hasHinge = true }
                     if self.stage.isHalfOpen != isHalfOpen { self.stage.isHalfOpen = isHalfOpen }
                 })
             }
@@ -379,12 +382,21 @@ extension ReaderScreen {
 
             if stage.band != band { stage.band = band }
             if stage.safeArea != safeArea { stage.safeArea = safeArea }
-            if band == .top, let bar = topBarStand, bar.bounds.width > 0 {
-                let frame = bar.convert(bar.bounds, to: window)
-                let topBar = (middle: frame.midY, trailing: window.bounds.width - frame.maxX)
+            // Taken only while the reader stands whole on the window: an opening or shutting book scales its
+            // layer, and the region measured then stands where the scaled page does. Meanwhile the last one holds.
+            let standsWhole =
+                view.layer.affineTransform().isIdentity && view.convert(view.bounds, to: window) == window.bounds
+
+            if band == .top, standsWhole, let bar = topBarStand, bar.bounds.width > 0 {
+                let frame = bar.frame
+                let topBar = (middle: frame.midY, trailing: view.bounds.width - frame.maxX)
+
+                Self.lastTopBar = topBar
 
                 if stage.topBar.map({ $0 != topBar }) ?? true { stage.topBar = topBar }
-            } else if stage.topBar != nil {
+            } else if band == .top, stage.topBar == nil, let last = Self.lastTopBar {
+                stage.topBar = last
+            } else if band != .top, stage.topBar != nil {
                 stage.topBar = nil
             }
 

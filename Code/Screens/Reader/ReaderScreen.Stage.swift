@@ -30,7 +30,14 @@ extension ReaderScreen {
         var isHalfOpen = false
 
         /// The device folds, which puts its status at the top right when its bar runs across the top.
-        var hasHinge = false
+        ///
+        /// Remembered from the last hinge the device reported: the first report reaches a reader a moment
+        /// after it opens, and a page set without it moves once it lands.
+        var hasHinge = UserDefaults.standard.bool(forKey: Stage.hingeKey) {
+            didSet { UserDefaults.standard.set(hasHinge, forKey: Self.hingeKey) }
+        }
+
+        private static let hingeKey = "device.hasHinge"
 
         /// True where the status stands in a corner of a band across the top rather than filling it.
         var keepsStatusInACorner: Bool { hasHinge && !band.isDownASide }
