@@ -120,7 +120,9 @@ this codebase leans on hardest:
 
 Run `Scripts/check.sh` before you call a change done (`--fix` applies formatting). It gates
 swift-format, SwiftLint, shell scripts and the String Catalogs in one pass. Never invoke
-`swift-format` or `swiftlint` directly.
+`swift-format` or `swiftlint` directly. The style scripts, `check.sh` and `land.sh` are wrappers of
+the shared devtools, github.com/bealex/devtools in `~/Programming/_Scripts`, whose rules every project
+shares; `.devtools` holds this project's folders and steps, and a change to a rule goes there.
 
 ## Writing
 

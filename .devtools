@@ -1,0 +1,20 @@
+# The settings of the shared devtools for ATReader; lib/common.sh of github.com/bealex/devtools names them.
+DEVTOOLS_VERSION=4
+SCRIPTS_DIR=Scripts
+SWIFT_SOURCES=(Code Frameworks)
+SWIFT_EXCLUDE=(Resources)
+SHELL_SOURCES=(Scripts)
+CHECK_STEPS=('Modules:Scripts/check-modules.sh' 'Design:Scripts/check-design.sh' 'Localization:Scripts/loc-check.sh')
+LOC_CATALOGS=(
+  Code/Resources/Localizable.xcstrings
+  Frameworks/AuthorToday/Sources/AuthorToday/Resources/Localizable.xcstrings
+  Frameworks/DesignSystem/Sources/DesignSystem/Resources/Localizable.xcstrings
+  Frameworks/BookKit/Sources/BookKit/Resources/Localizable.xcstrings
+  Frameworks/BookRenderer/Sources/BookRenderer/Resources/Localizable.xcstrings
+)
+APP_SCHEME=Bookhold
+APP_PREPARE='Scripts/gen-signing.sh >/dev/null && xcodegen generate --quiet --spec project.yml'
+APP_BUNDLES=(com.lonelybytes.atreader)
+DEVICE_VARIABLES=(AT_DEVICE_ID)
+TESTFLIGHT_PROFILES=(com.lonelybytes.atreader=AT_PROVISIONING_PROFILE_STORE)
+APP_ARCHIVE_SETTINGS=('AT_RELEASE_IDENTITY=Apple Distribution' 'AT_RELEASE_PROFILE=$AT_PROVISIONING_PROFILE_STORE')
