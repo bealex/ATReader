@@ -49,9 +49,24 @@ extension ReaderScreen {
         var drawnPage: (contents: Any, frame: CGRect)? {
             let shown = pageViews.filter { !$0.isHidden }
 
-            guard shown.count == 1, let drawn = shown[0].drawnText else { return nil }
+            // A spread's lone last page carries its own head and number, which its text layer leaves out.
+            guard stage.spread.columns == 1, shown.count == 1, let drawn = shown[0].drawnText else { return nil }
 
             return (drawn.contents, shown[0].convert(drawn.frame, to: self))
+        }
+
+        /// Draws every label on the sheet now, for a picture taken of it while it stands at no opacity.
+        func drawLabels() {
+            func draw(in view: UIView) {
+                if let label = view as? UILabel {
+                    label.layer.setNeedsDisplay()
+                    label.layer.displayIfNeeded()
+                }
+
+                view.subviews.forEach(draw)
+            }
+
+            draw(in: self)
         }
 
         func show(_ sheet: Model.Sheet?, isCurrent: Bool) {

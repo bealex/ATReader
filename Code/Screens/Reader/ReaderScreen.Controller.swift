@@ -671,6 +671,8 @@ extension ReaderScreen.Controller: OpensOntoPage {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         before.alpha = 1
+        // Its running heads and numbers have never been drawn, standing where nothing showed them.
+        (before as? ReaderScreen.SheetView)?.drawLabels()
         defer {
             before.alpha = alpha
             CATransaction.commit()
