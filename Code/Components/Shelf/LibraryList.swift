@@ -44,6 +44,17 @@ struct LibraryList: UIViewControllerRepresentable {
     /// the book has its cover to shut onto.
     static var awaited: Int?
 
+    /// Brings a book's cover into view on the shelf showing, for a book about to shut onto it after the
+    /// shelf was laid out again under it.
+    @MainActor
+    static func reveal(_ workId: Int) {
+        awaited = workId
+        showing?.bringAwaitedIntoView()
+    }
+
+    @MainActor
+    private static weak var showing: Coordinator?
+
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
     func makeUIViewController(context: Context) -> UICollectionViewController {
@@ -141,6 +152,8 @@ struct LibraryList: UIViewControllerRepresentable {
 
         func make() -> UICollectionViewController {
             let controller = UICollectionViewController(collectionViewLayout: layout())
+
+            LibraryList.showing = self
 
             controller.collectionView.backgroundColor = UIColor(Design.Surface.screen)
             controller.collectionView.delegate = self
@@ -243,7 +256,7 @@ struct LibraryList: UIViewControllerRepresentable {
         }
 
         /// Stands the awaited book in the middle of the screen, once its card is on the list.
-        private func bringAwaitedIntoView() {
+        fileprivate func bringAwaitedIntoView() {
             guard
                 let workId = LibraryList.awaited,
                 let collection = controller?.collectionView,

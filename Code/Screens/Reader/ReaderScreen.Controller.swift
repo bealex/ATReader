@@ -80,7 +80,10 @@ extension ReaderScreen {
 
                     // An update can come before the hinge is known; a device that has one keeps it.
                     if update.hinge != nil, !self.stage.hasHinge { self.stage.hasHinge = true }
-                    if self.stage.isHalfOpen != isHalfOpen { self.stage.isHalfOpen = isHalfOpen }
+                    if self.stage.isHalfOpen != isHalfOpen {
+                        self.stage.isHalfOpen = isHalfOpen
+                        self.stage.settings.adopt(self.stage.screen)
+                    }
                 })
             }
 

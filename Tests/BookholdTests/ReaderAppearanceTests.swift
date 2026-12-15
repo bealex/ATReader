@@ -126,6 +126,25 @@ struct ReaderAppearanceTests {
 
     private static let folded = ReadingScreen(windowSize: CGSize(width: 466, height: 678))
     private static let unfolded = ReadingScreen(windowSize: CGSize(width: 820, height: 678))
+    private static let openBook = ReadingScreen(windowSize: CGSize(width: 820, height: 678), readsAsABook: true)
+
+    /// Held half open as a book, the open screen is set apart from the same screen held flat, and starts
+    /// from it.
+    @Test
+    func aBookPostureKeepsItsOwnTypesetting() {
+        let settings = Self.settings()
+
+        settings.adopt(Self.unfolded)
+        settings.adjust(Self.unfolded) { $0.margins = 40 }
+        settings.adopt(Self.openBook)
+
+        #expect(settings.typesetting(for: Self.openBook).margins == 40, "the book didn't start from the flat screen")
+
+        settings.adjust(Self.openBook) { $0.margins = 20 }
+
+        #expect(settings.typesetting(for: Self.openBook).margins == 20)
+        #expect(settings.typesetting(for: Self.unfolded).margins == 40, "setting the book moved the flat screen")
+    }
 
     /// Margins set for the open book stay with it: folded, the page is set as it was.
     @Test

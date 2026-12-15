@@ -40,6 +40,13 @@ enum AppRoute: Hashable {
         }
     }
 
+    /// The book a route to the reader opens.
+    var readerWorkId: Int? {
+        guard case let .reader(reader) = self else { return nil }
+
+        return reader.workId
+    }
+
     /// How far into the book a route to the reader stops, where it knows.
     var readingProgress: Double? {
         guard case let .reader(reader) = self else { return nil }

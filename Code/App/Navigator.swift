@@ -86,7 +86,7 @@ final class Navigator {
     func present(_ route: AppRoute, from source: (@MainActor @Sendable (BookZoom) -> UIView?)? = nil) {
         guard let controller, let screen = covering(route) else { return }
 
-        if let source { attach(source, to: screen, read: route.readingProgress ?? 0) }
+        if let source { attach(source, to: screen, read: route.readingProgress ?? 0, workId: route.readerWorkId) }
 
         controller.present(screen, animated: true)
     }
@@ -138,7 +138,7 @@ final class Navigator {
     private func findWayHome(for screen: any PresentedScreenReporting, workId: Int) {
         let source: @MainActor @Sendable (BookZoom) -> UIView? = { ShelfView.face(ofBook: workId, during: $0) }
 
-        attach(source, to: screen, read: 0, awaiting: true)
+        attach(source, to: screen, read: 0, awaiting: true, workId: workId)
         LibraryList.awaited = workId
 
         Task { [weak screen] in
@@ -214,7 +214,8 @@ final class Navigator {
         _ source: @escaping @MainActor @Sendable (BookZoom) -> UIView?,
         to screen: any PresentedScreenReporting,
         read: Double,
-        awaiting: Bool = false
+        awaiting: Bool = false,
+        workId: Int? = nil
     ) {
         let settings = dressing?.settings
         let paper: @MainActor () -> UIColor = { settings.map { UIColor($0.theme.background) } ?? .systemBackground }
@@ -228,6 +229,7 @@ final class Navigator {
 
         // A cover in full view opens onto the page; anything else, a spine among them, zooms.
         if let opening {
+            if let workId { opening.reveal = { LibraryList.reveal(workId) } }
             screen.opening = opening
             screen.transitioningDelegate = opening
             opening.shuts(screen)

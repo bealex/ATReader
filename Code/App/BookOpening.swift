@@ -14,6 +14,8 @@ final class BookOpening: NSObject {
     private let paper: @MainActor () -> UIColor
     private let read: Double
     private weak var screen: UIViewController?
+    /// Brings the book's cover into view before a shutting looks for it.
+    var reveal: (@MainActor () -> Void)?
     private var dragging: Run?
     private var beganAtTopEdge = false
 
@@ -87,7 +89,7 @@ final class BookOpening: NSObject {
         switch drag.state {
             case .began:
                 drag.setTranslation(.zero, in: view)
-                dragging = Run(source: source, paper: paper(), read: read, opens: false)
+                dragging = Run(source: source, paper: paper(), read: read, opens: false, reveal: reveal)
                 screen?.dismiss(animated: true)
             case .changed:
                 dragging?.follow(grown: 1 - travel, moved: CGVector(dx: moved.x, dy: moved.y))
@@ -143,7 +145,7 @@ extension BookOpening: UIViewControllerTransitioningDelegate {
     }
 
     func animationController(forDismissed dismissed: UIViewController) -> UIViewControllerAnimatedTransitioning? {
-        dragging ?? Run(source: source, paper: paper(), read: read, opens: false)
+        dragging ?? Run(source: source, paper: paper(), read: read, opens: false, reveal: reveal)
     }
 
     func interactionControllerForDismissal(
@@ -177,6 +179,7 @@ protocol OpensOntoPage: AnyObject {
 /// One opening or shutting, run against a clock or by a finger.
 @MainActor
 private final class Run: NSObject {
+    private let reveal: (@MainActor () -> Void)?
     private let source: @MainActor @Sendable (BookZoom) -> UIView?
     private let paper: UIColor
     private let read: Double
@@ -226,8 +229,15 @@ private final class Run: NSObject {
         }
     }
 
-    init(source: @escaping @MainActor @Sendable (BookZoom) -> UIView?, paper: UIColor, read: Double, opens: Bool) {
+    init(
+        source: @escaping @MainActor @Sendable (BookZoom) -> UIView?,
+        paper: UIColor,
+        read: Double,
+        opens: Bool,
+        reveal: (@MainActor () -> Void)? = nil
+    ) {
         self.source = source
+        self.reveal = reveal
         self.paper = paper
         self.read = read
         self.opens = opens
@@ -276,6 +286,9 @@ private final class Run: NSObject {
             container.addSubview(page)
             page.frame = context.finalFrame(for: screen)
         }
+
+        // The shelf may have been laid out again under the book, a folding screen opening or shutting.
+        if !opens { reveal?() }
 
         let face = source(.running)
         let cover = BookOpening.cover(in: face, seenFrom: container)

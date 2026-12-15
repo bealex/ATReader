@@ -7,15 +7,23 @@ import BookRenderer
 import SwiftUI
 import UIKit
 
-/// One screen as reading sees it: this kind of device, at this window size.
+/// One screen as reading sees it: this kind of device, at this window size, held flat or as an open book.
 ///
-/// Folded and unfolded, upright and on its side, and each width a window is split to are screens of their
-/// own, since type that reads well on one is too big or too small on another.
+/// Folded and unfolded, upright and on its side, each width a window is split to, and a folding phone
+/// half open on its side are screens of their own, since type that reads well on one is too big or too
+/// small on another.
 struct ReadingScreen: Hashable, Sendable {
     let id: String
 
-    init(windowSize: CGSize) {
-        id = "\(Self.model) \(Int(windowSize.width.rounded()))x\(Int(windowSize.height.rounded()))"
+    /// The same window held flat, where this one is held as a book.
+    let flat: String?
+
+    /// - Parameter readsAsABook: a folding phone held half open on its side, a page either side of the fold.
+    init(windowSize: CGSize, readsAsABook: Bool = false) {
+        let size = "\(Self.model) \(Int(windowSize.width.rounded()))x\(Int(windowSize.height.rounded()))"
+
+        id = readsAsABook ? size + " book" : size
+        flat = readsAsABook ? size : nil
     }
 
     /// A window not yet on a screen has no size to be told apart by.
@@ -149,7 +157,10 @@ final class ReaderSettings {
 
     /// How the text is set on a screen.
     func typesetting(for screen: ReadingScreen) -> Typesetting {
-        typesettings[screen.id] ?? lastAdjusted.flatMap { typesettings[$0] } ?? firstTypesetting
+        typesettings[screen.id]
+            ?? screen.flat.flatMap { typesettings[$0] }
+            ?? lastAdjusted.flatMap { typesettings[$0] }
+            ?? firstTypesetting
     }
 
     /// Keeps a screen's own copy of how it is set the first time it is seen, so adjusting another
@@ -431,4 +442,10 @@ final class ReaderSettings {
         static let typesettings = "reader.typesettings"
         static let lastAdjusted = "reader.typesettings.lastAdjusted"
     }
+}
+
+extension EnvironmentValues {
+    /// The reader behind the appearance form is held as an open book, which is a screen of its own.
+    @Entry
+    var readsAsABook = false
 }

@@ -107,7 +107,10 @@ enum ReaderScreen {
         @State
         private var windowSize: CGSize = .zero
 
-        private var screen: ReadingScreen { ReadingScreen(windowSize: windowSize) }
+        @Environment(\.readsAsABook)
+        private var readsAsABook
+
+        private var screen: ReadingScreen { ReadingScreen(windowSize: windowSize, readsAsABook: readsAsABook) }
 
         private var typesetting: ReaderSettings.Typesetting { settings.typesetting(for: screen) }
 
@@ -132,7 +135,7 @@ enum ReaderScreen {
             .safeAreaInset(edge: .top, spacing: 0) { panels }
             .onWindowSize { size in
                 windowSize = size
-                settings.adopt(ReadingScreen(windowSize: size))
+                settings.adopt(ReadingScreen(windowSize: size, readsAsABook: readsAsABook))
             }
             .navigationTitle("Appearance")
             .navigationBarTitleDisplayMode(.inline)

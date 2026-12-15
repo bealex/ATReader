@@ -233,7 +233,9 @@ extension ReaderScreen {
             .popover(isPresented: $stage.isShowingContents) {
                 ContentsSheet(model: model, isPresented: $stage.isShowingContents)
             }
-            .popover(isPresented: $stage.isShowingSettings) { SettingsSheet() }
+            .popover(isPresented: $stage.isShowingSettings) {
+                SettingsSheet().environment(\.readsAsABook, stage.readsAsABook)
+            }
         }
 
         // MARK: - The way back

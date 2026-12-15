@@ -130,7 +130,7 @@ extension ReaderScreen {
         var hasAside: Bool { note != nil || picked != nil }
 
         /// The screen this window is, which is what the text is set for.
-        var screen: ReadingScreen { ReadingScreen(windowSize: sheetSize) }
+        var screen: ReadingScreen { ReadingScreen(windowSize: sheetSize, readsAsABook: readsAsABook) }
 
         /// How the text is set on this screen.
         var typesetting: ReaderSettings.Typesetting { settings.typesetting(for: screen) }
