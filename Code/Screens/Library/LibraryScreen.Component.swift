@@ -13,7 +13,7 @@ import SwiftUI
 
 enum LibraryScreen {
     struct Component: View {
-        /// Shared with the search tab, which shows the same shelves narrowed to what was typed.
+        /// Shared with the catalogue's search tab, which can show the same shelves.
         let model: Model
 
         @Environment(BookInbox.self)
@@ -35,9 +35,26 @@ enum LibraryScreen {
         @State
         private var isAddingBooks = false
 
+        @State
+        private var searchText = ""
+
+        @State
+        private var scope: SearchScope = .everything
+
         var body: some View {
-            Shelves(model: model, search: nil, empty: emptyShelf)
+            Shelves(model: model, search: search, empty: search == nil ? emptyShelf : nil)
                 .background(Design.Surface.screen)
+                .overlay {
+                    if search != nil, model.hasLoaded, model.shelves(matching: search).isEmpty {
+                        ContentUnavailableView.search(text: searchText)
+                    }
+                }
+                .searchable(text: $searchText, prompt: "Book title or author name")
+                .searchScopes($scope) {
+                    ForEach(SearchScope.allCases) { scope in
+                        Text(scope.title).tag(scope)
+                    }
+                }
                 .navigationTitle(Text("Library"))
                 .navigationSubtitle(Text(model.filter.title))
                 .toolbar { bar }
@@ -46,7 +63,7 @@ enum LibraryScreen {
                 }
                 .overlay {
                     // The shelf first, so a full one never waits on whether the library is loading.
-                    if model.works.isEmpty && model.isLoading {
+                    if model.works.isEmpty && (model.isOpening || model.isLoading) {
                         LoadingOverlay(title: "Loading your library…", label: "Loading your library")
                     }
                 }
@@ -129,7 +146,7 @@ enum LibraryScreen {
                 Menu {
                     DeedMenu(deeds: filterDeeds())
                 } label: {
-                    Label("Choose what to show", systemImage: "line.3.horizontal.decrease.circle")
+                    Label("Choose what to show", systemImage: "line.3.horizontal.decrease")
                 }
                 .accessibilityIdentifier("library.filter")
                 .accessibilityHint("Filters your library")
@@ -159,6 +176,14 @@ enum LibraryScreen {
                 model.hidesSeries.toggle()
             }
 
+            let oneShelf = Deed.act(
+                String(localized: "One shelf"),
+                systemImage: "rectangle.stack",
+                isOn: model.isOneShelf
+            ) {
+                model.isOneShelf.toggle()
+            }
+
             return Model.Filter.allCases.map { filter in
                 .act(
                     title(filter, count: model.count(for: filter)),
@@ -167,7 +192,14 @@ enum LibraryScreen {
                 ) {
                     model.filter = filter
                 }
-            } + [ hiding ]
+            } + [ hiding, oneShelf ]
+        }
+
+        /// The books the typed term keeps, or nothing while nothing is typed.
+        private var search: ((Book) -> Bool)? {
+            let term = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+
+            return term.isEmpty ? nil : scope.matching(term)
         }
 
         /// The library's series, as things that can be held together.
@@ -200,8 +232,39 @@ enum LibraryScreen {
         }
     }
 
+    /// How a typed term is matched against the shelf.
+    enum SearchScope: String, CaseIterable, Identifiable {
+        case everything
+        case title
+        case author
+
+        var id: String { rawValue }
+
+        var title: LocalizedStringKey {
+            switch self {
+                case .everything: "Everywhere"
+                case .title: "Title"
+                case .author: "Author"
+            }
+        }
+
+        /// Which books answer a lowercased term. Everywhere takes in a book's series, since a reader names one.
+        func matching(_ term: String) -> (Book) -> Bool {
+            { work in
+                switch self {
+                    case .title: work.title.lowercased().contains(term)
+                    case .author: work.authorLine.lowercased().contains(term)
+                    case .everything:
+                        work.title.lowercased().contains(term)
+                            || work.authorLine.lowercased().contains(term)
+                            || work.seriesTitle?.lowercased().contains(term) == true
+                }
+            }
+        }
+    }
+
     /// The library as a collection view holding a card for each author, with everything a book, a run and
-    /// a name offer. The library tab shows it whole, and the search tab narrowed to what was typed.
+    /// a name offer, whole or narrowed to what was typed.
     struct Shelves: View {
         let model: Model
         /// The books a search keeps, or `nil` for the whole shelf under its filter.
@@ -270,10 +333,12 @@ enum LibraryScreen {
         private var list: some View {
             let cards = cards
 
+            let isSettled = !model.isLoading && !model.isOpening
+
             // The cards first, so a full shelf never waits on whether the library is loading.
             return LibraryList(
                 cards: cards,
-                chrome: LibraryList.Chrome(empty: cards.isEmpty && !model.isLoading ? empty : nil),
+                chrome: LibraryList.Chrome(empty: cards.isEmpty && isSettled ? empty : nil),
                 onOpen: { work, face in open(work, from: face) },
                 onName: { author in chose(author: author) },
                 onTurn: { author in switchMode(series: author) },
@@ -286,7 +351,7 @@ enum LibraryScreen {
                         .map { seriesDeeds(group: $0).offered } ?? nil
                 },
                 authorMenu: { author in
-                    shelves.first { $0.id == author }
+                    shelves.first { $0.id == author && $0.key != Model.oneShelfKey }
                         .map { authorDeeds(shelf: $0).offered } ?? nil
                 },
                 onRefresh: { await model.refresh() }

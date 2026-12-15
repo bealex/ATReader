@@ -124,6 +124,13 @@ sets the two variables to `Apple Distribution` and the profile `.env` names as
 `AT_PROVISIONING_PROFILE_STORE`. It passes them on the command line, where they reach only the app:
 signing settings passed there would reach the package targets too, which reject a profile.
 
+### iCloud
+
+Reading syncs across devices through CloudKit once `.env` names `AT_ICLOUD_CONTAINER`. Before you set
+it, add iCloud (CloudKit, that container) and Push Notifications to the app id and regenerate both
+profiles. Until then the build carries no entitlements and doesn't sync. See
+[Documentation/Sync.md](Documentation/Sync.md#signing).
+
 ### Shipping to TestFlight
 
 `Scripts/app.sh testflight` raises the build number, archives into the folder Xcode's Organizer reads
@@ -199,8 +206,8 @@ could do it.
 
 An FB2 file opened from anywhere, zipped or not, an EPUB or a Markdown file is parsed on the device and
 read beside the books from the service: its text, its cover and every picture in it. Tables sit small
-on the page and open full screen on a tap. An imported book counts down from minus one,
-so it never collides with a work id, and its own file is kept beside it so the book screen can read it
+on the page and open full screen on a tap. An imported book is numbered below zero from
+its fingerprint, so it never collides with a work id and has the same number on every device, and its own file is kept beside it so the book screen can read it
 again in place when the parser learns something new.
 
 [Documentation/LocalBooks.md](Documentation/LocalBooks.md) covers the numbering, the cache and what a

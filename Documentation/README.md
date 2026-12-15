@@ -11,6 +11,7 @@ because it was worked out rather than looked up.
 | [DesignSystem.md](DesignSystem.md) | Adding a colour, a length or a text style anywhere outside the reader page. |
 | [Reader.md](Reader.md) | Anything about layout, pagination, typography or the page turn. |
 | [LocalBooks.md](LocalBooks.md) | Importing FB2 files, how a local book is numbered, or the cache of already-typeset chapters. |
+| [Sync.md](Sync.md) | Anything about iCloud: what syncs, how a book keeps one id on every device, signing for it. |
 | [Testing.md](Testing.md) | Running or writing tests, or a UI test skips when it shouldn't. |
 | [History/](History) | You want the reasoning behind the decisions above, including the dead ends. One file per day. |
 

@@ -249,8 +249,8 @@ stays the answer to where a book went, and the count is unmoved: it says how muc
 not how much is on screen. The set is kept per device, in user defaults under
 `library.hiddenFromReading`, filed under the same key the card is.
 
-The search tab draws the same shelves from the same model, and both read the store again whenever a
-book's page moves something under them: a series corrected, a book marked read, a book read.
+The shelf reads the store again whenever a book's page moves something under it: a series corrected,
+a book marked read, a book read.
 `BookInbox.libraryChanged()` says the shelf changed without a book landing, which is what tells the
 library to read the store rather than follow a book it has already taken in.
 
@@ -259,11 +259,16 @@ library at all. The book page adds or removes it, a long press in the list remov
 writes it. The book page also writes the new shelf into the store and calls `libraryChanged()`, so a
 book saved from a search reaches the shelf at once.
 
-The shelf's name and the two menus that act on the whole of it are the navigation bar's. Search
-belongs to the tab bar, and the search tab shows what it finds in the library as the same shelves.
+The shelf's name and the menus that act on the whole of it are the navigation bar's. The search field
+under the title narrows the same shelves as the reader types; the Search tab exists only for the
+catalogue, which is held back for now.
 
-A card is one writer's: their series first, then their books that belong to none. Spellings of one
-name, with and without a patronymic or in either order, are one writer (`WriterNames`). Leading a book
+**One shelf**, in the filter menu, stands every book on a single card under the filter's name, series
+first and then the books that belong to none, whoever wrote them. It's kept in user defaults under
+`library.oneShelf`.
+
+Otherwise a card is one writer's: their series first, then their books that belong to none. Spellings
+of one name, with and without a patronymic or in either order, are one writer (`WriterNames`). Leading a book
 gives a writer a card, and a co-written book stands on the card of every writer it names who has one; an
 anthology would otherwise deal a card to each of its fifteen writers. A series written together from its
 first book goes to every card whole, and so does a series the reader put together out of several

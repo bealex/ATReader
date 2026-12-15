@@ -23,6 +23,7 @@ OUT="$REPO/Local.xcconfig"
 
 team=""
 profile=""
+container=""
 
 if [ -f "$ENV_FILE" ]; then
   # Read as data, not as shell: a profile name carries spaces and parentheses.
@@ -35,6 +36,7 @@ if [ -f "$ENV_FILE" ]; then
     case "$key" in
       AT_DEVELOPMENT_TEAM) team="$value" ;;
       AT_PROVISIONING_PROFILE_DEV) profile="$value" ;;
+      AT_ICLOUD_CONTAINER) container="$value" ;;
     esac
   done <"$ENV_FILE"
 fi
@@ -49,6 +51,11 @@ DEVELOPMENT_TEAM = $team
 AT_PROVISIONING_PROFILE_DEV = $profile
 EOF
 )
+
+# iCloud signs in only once a container is named, since the profiles have to carry it first.
+if [ -n "$container" ]; then
+  generated+=$'\n'"AT_ICLOUD_CONTAINER = $container"$'\n'"AT_ENTITLEMENTS = \$(SRCROOT)/Bookhold.entitlements"
+fi
 
 # Only rewrite when the contents actually change, so builds are not invalidated needlessly.
 if [ ! -f "$OUT" ] || [ "$(cat "$OUT")" != "$generated" ]; then

@@ -223,10 +223,13 @@ book. What it's called on the shelf comes out of the FB2's own metadata.
 
 ## Numbering
 
-The service numbers works from one upwards. Local books count down from below zero, so the two can
+The service numbers works from one upwards. Local books are numbered below zero, so the two can
 never collide and every table stays keyed on a single number. A book takes a block of a million, and
 its chapters take ids from inside that block, which keeps the chapter table's primary key unique across
 a library holding both kinds.
+
+Which block is worked out from the book's fingerprint, so the same book has the same id on every
+device. See [Sync.md](Sync.md#one-book-one-number).
 
 A book is filed under its `document-info/id` where the file has one, and under its title and author
 where it doesn't. So a corrected file lands on the book it corrects rather than beside it, keeping its

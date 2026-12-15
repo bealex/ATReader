@@ -2504,6 +2504,17 @@
         }
       }
     },
+    "One shelf": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Одна полка"
+          }
+        }
+      }
+    },
     "Ongoing": {
       "extractionState": "manual",
       "localizations": {

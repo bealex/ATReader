@@ -58,6 +58,9 @@ its own.
   afterwards, since App Store Connect refuses one it has seen.
 - `Scripts/app.sh clean` removes `build/`.
 
+In a CodingUI session the devtools' `device_deploy` and `signing_doctor` are MCP tools of the `devtools`
+server; the Duo is "Nano iPhone Duo".
+
 **Timing something on the phone** can't go through Instruments from here: `xctrace` sees the phone as
 offline while `devicectl` reaches it. A temporary probe that writes to the app's Documents, a `deploy
 --release`, real taps, and `xcrun devicectl device copy from --domain-type appDataContainer` to fetch
@@ -218,14 +221,18 @@ licensing rather than secrecy. An unconfigured build must keep working for every
   kept, as a percentage dated a moment after the device's own write, and adopting it puts the reader a
   page back. The position a device shows comes from `LocalStore`; `LibraryScreen.Model.adopts` takes
   the service's only for reading done elsewhere. See the note in `Documentation/API.md`.
-- **A book from a file is numbered below zero.** The service counts works up from one, so imported
-  books count down from minus one and take their chapter ids from a block beneath their own. Ask
+- **A book from a file is numbered below zero, from its fingerprint.** The service counts works up
+  from one, so an imported book takes a block below zero worked out from its fingerprint, the same on
+  every device, and its chapter ids come from inside that block. Ask
   `LocalBooks.isLocal` before calling the service about a book: its text is on the device and nowhere
   else, and there's nothing on the other end to answer.
 - **A path through the app's container is worthless in the next run.** The container's UUID changes
   with every install, so nothing that outlives the process may be filed under a path to a local book's
   file, cover or pictures. File it under the book's id instead. See the container section in
   `Documentation/LocalBooks.md` for what this already cost.
+- **What arrives from iCloud is written through `takeRemote…`.** Those are the store's only writes
+  that don't announce a `ReadingChange`; anything else that writes another device's change sends it
+  straight back. See `Documentation/Sync.md`.
 - **`LocalStore` is one SQLite file and the app's first source for everything.** Books, contents,
   chapter bodies and reading positions live there, and screens draw from it before the service answers.
   A change that only writes to the service leaves the app wrong offline.

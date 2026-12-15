@@ -95,6 +95,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_STYLE: Manual
         ENABLE_USER_SCRIPT_SANDBOXING: "YES"
+        CODE_SIGN_ENTITLEMENTS: "$(AT_ENTITLEMENTS)"
         GENERATE_INFOPLIST_FILE: "NO"
         ASSETCATALOG_COMPILER_APPICON_NAME: app-icon
         SWIFT_EMIT_LOC_STRINGS: "YES"
@@ -133,6 +134,9 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         UIBackgroundModes:
           - fetch
+          - remote-notification
+        # Empty in a build without iCloud, which then never starts the sync.
+        BookholdCloudContainer: "$(AT_ICLOUD_CONTAINER)"
         # FB2 has no system type, so the app declares the one it reads. Imported rather than exported:
         # the format is somebody else's, and this app only claims to open it.
         UTImportedTypeDeclarations:

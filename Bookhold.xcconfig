@@ -16,5 +16,11 @@ AT_PROVISIONING_PROFILE_DEV =
 AT_RELEASE_IDENTITY = iPhone Developer
 AT_RELEASE_PROFILE = $(AT_PROVISIONING_PROFILE_DEV)
 
+// iCloud, off until `.env` names a container and the profiles carry iCloud and push. `Scripts/app.sh
+// archive` sets the push environment to production.
+AT_ICLOUD_CONTAINER =
+AT_ENTITLEMENTS =
+AT_APS_ENVIRONMENT = development
+
 // Optional include (note the `?`): no error if the file is missing.
 #include? "Local.xcconfig"

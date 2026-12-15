@@ -3,6 +3,7 @@
 //  Licensed under the MIT License. See LICENSE in the repository root.
 //
 
+import BookKit
 import Foundation
 
 /// The book the reader has open, kept so the next launch opens on it again.
@@ -38,7 +39,10 @@ enum OpenBook {
         // A book from a file is numbered below zero, so nought is the one number that is no book.
         let workId = defaults.integer(forKey: workIdKey)
 
-        guard workId != 0, let title = defaults.string(forKey: titleKey) else { return nil }
+        // A file's book kept under a counted number has since moved to its shared one.
+        let isStale = BookNumbering.isLocal(workId) && !BookNumbering.isShared(workId)
+
+        guard workId != 0, !isStale, let title = defaults.string(forKey: titleKey) else { return nil }
 
         return Kept(workId: workId, title: title)
     }

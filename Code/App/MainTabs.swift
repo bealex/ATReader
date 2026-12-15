@@ -64,7 +64,7 @@ private struct Tabs: UIViewControllerRepresentable {
     /// One navigator per stack, held here so the tabs are built once and keep them.
     @MainActor
     final class Coordinator {
-        /// The reader's shelves, which the library tab shows whole and the search tab narrowed.
+        /// The reader's shelves, shared with the catalogue's search tab where that is shown.
         let shelves: LibraryScreen.Model
         let library = Navigator()
         let search = Navigator()
@@ -114,15 +114,16 @@ private struct Tabs: UIViewControllerRepresentable {
                     opensKeptBook: true
                 )
             },
-            // The search role is what puts search on the bar itself rather than in a field above each
-            // screen.
-            UISearchTab { _ in
-                stack(
-                    SearchScreen.Component(library: coordinator.shelves),
-                    navigator: coordinator.search,
-                    in: coordinator
-                )
-            },
+            // The library searches itself; this tab is for the catalogue, which is held back for now.
+            Unfinished.showsCatalogue
+                ? UISearchTab { _ in
+                    stack(
+                        SearchScreen.Component(library: coordinator.shelves),
+                        navigator: coordinator.search,
+                        in: coordinator
+                    )
+                }
+                : nil,
             Unfinished.showsCatalogue
                 ? UITab(
                     title: String(localized: "Top"),

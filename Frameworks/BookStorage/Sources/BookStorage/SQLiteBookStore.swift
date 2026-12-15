@@ -20,14 +20,22 @@ import SQLite3
 public actor SQLiteBookStore {
     public static let shared = SQLiteBookStore()
 
-    private static let memoir = TracedMemoir(label: "store", memoir: rootMemoir)
+    static let memoir = TracedMemoir(label: "store", memoir: rootMemoir)
 
     private let fileURL: URL
     private var database: OpaquePointer?
     private let encoder = JSONEncoder()
     private let decoder = JSONDecoder()
 
+    /// Every change to where the reader is that another device has to hear about. One listener only.
+    public nonisolated let readingChanges: AsyncStream<ReadingChange>
+    let readingChangeSink: AsyncStream<ReadingChange>.Continuation
+    /// True while a change from another device is written, which is not this device's news to tell.
+    var isTakingRemoteChange = false
+
     public init(fileURL: URL? = nil) {
+        (readingChanges, readingChangeSink) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1000))
+
         let base =
             FileManager.default
             .urls(for: .applicationSupportDirectory, in: .userDomainMask)
@@ -188,11 +196,15 @@ public actor SQLiteBookStore {
 
         guard let statement = Statement(open(), query) else { return }
 
+        let wasRead = (storedProgress(workId: workId) ?? 0) >= 1
+
         statement.bind(1, min(1, max(0, progress)))
         statement.bind(2, workId)
         statement.bind(3, dated ? 1 : 0)
         statement.bind(4, Date.now.timeIntervalSince1970)
         statement.execute()
+
+        if wasRead != (progress >= 1) { stateChanged(workId: workId) }
     }
 
     /// Puts a book out as a cover for the next day, as a reader asking for it by name does.
@@ -202,6 +214,7 @@ public actor SQLiteBookStore {
         statement.bind(1, Date.now.timeIntervalSince1970)
         statement.bind(2, workId)
         statement.execute()
+        stateChanged(workId: workId)
     }
 
     /// Stands a book on its edge now, rather than when its day out as a cover runs out.
@@ -211,6 +224,7 @@ public actor SQLiteBookStore {
         statement.bind(1, Date.now.timeIntervalSince1970)
         statement.bind(2, workId)
         statement.execute()
+        stateChanged(workId: workId)
     }
 
     /// Works a book's overall progress out again from where the reader stopped and how long its
@@ -220,7 +234,7 @@ public actor SQLiteBookStore {
     /// less than all of today's. The position is a character offset in a named chapter, which stays
     /// true, so the fraction is derived from it again every time the contents change. A book already
     /// read to its end is left alone until something is published past where the reader stands.
-    private func recomputeProgress(workId: Int) {
+    func recomputeProgress(workId: Int) {
         guard let position = position(workId: workId) else { return }
 
         let readable = chapters(workId: workId).filter(\.isReadable)
@@ -270,7 +284,7 @@ public actor SQLiteBookStore {
 
     /// Stores books, dating any that has just come into the library with `arrival`, which is nothing
     /// for a library arriving whole.
-    private func store(_ books: [Book], arrivingAt arrival: Date?) {
+    func store(_ books: [Book], arrivingAt arrival: Date?) {
         transaction {
             guard
                 let statement = Statement(open(), Self.storeQuery),
@@ -660,11 +674,8 @@ public actor SQLiteBookStore {
         )
     }
 
-    /// The id a book imported from a file goes under, allocated once per file and kept.
-    ///
-    /// Service works count up from one, so local books count down from minus one and the two can never
-    /// meet. A chapter takes an id from a block of its own beneath the book's, which is what keeps the
-    /// chapter table's primary key unique across a library holding both kinds.
+    /// The id a book imported from a file goes under: the one its fingerprint works out to, so every
+    /// device files the same book under the same number.
     public func localBookId(fingerprint: String) -> Int {
         if let statement = Statement(open(), "SELECT work_id FROM local_book WHERE fingerprint = ?") {
             statement.bind(1, fingerprint)
@@ -672,16 +683,15 @@ public actor SQLiteBookStore {
             if statement.step() { return statement.integer(0) }
         }
 
-        let next = nextLocalSequence()
+        let workId = freeWorkId(for: fingerprint)
 
         guard
             let insert = Statement(
                 open(),
                 "INSERT INTO local_book (work_id, fingerprint, imported_at) VALUES (?, ?, ?)"
             )
-        else { return BookNumbering.workId(sequence: next) }
+        else { return workId }
 
-        let workId = BookNumbering.workId(sequence: next)
         insert.bind(1, workId)
         insert.bind(2, fingerprint)
         insert.bind(3, Date.now.timeIntervalSince1970)
@@ -689,11 +699,13 @@ public actor SQLiteBookStore {
         return workId
     }
 
-    private func nextLocalSequence() -> Int {
-        guard let statement = Statement(open(), "SELECT MIN(work_id) FROM local_book") else { return 1 }
-        guard statement.step(), let lowest = statement.number(0) else { return 1 }
+    /// The fingerprint's own id, or the next one after it where another book already holds that.
+    func freeWorkId(for fingerprint: String) -> Int {
+        var probe = 0
 
-        return BookNumbering.sequence(workId: Int(lowest)) + 1
+        while isLocalBook(id: BookNumbering.workId(fingerprint: fingerprint, probe: probe)) { probe += 1 }
+
+        return BookNumbering.workId(fingerprint: fingerprint, probe: probe)
     }
 
     /// Drops every chapter of a book that isn't in the list, text and prepared text with it.
@@ -829,6 +841,7 @@ public actor SQLiteBookStore {
 
         summary.libraryState = .reading
         store(books: [ summary ])
+        stateChanged(workId: workId)
         return true
     }
 
@@ -1117,6 +1130,7 @@ public actor SQLiteBookStore {
         statement.bind(4, position.updatedAt.timeIntervalSince1970)
         statement.execute()
         recomputeProgress(workId: position.workId)
+        tell(.position(workId: position.workId))
     }
 
     /// What this device last told the service about a book, so the same position coming back from the
@@ -1213,6 +1227,7 @@ public actor SQLiteBookStore {
         statement.bind(8, bookmark.pageStart)
         statement.bind(9, bookmark.lineOnPage)
         statement.execute()
+        tell(.bookmark(BookmarkPlace(bookmark)))
     }
 
     public func remove(bookmark: Bookmark) {
@@ -1224,6 +1239,7 @@ public actor SQLiteBookStore {
         statement.bind(2, bookmark.chapterId)
         statement.bind(3, bookmark.startOffset)
         statement.execute()
+        tell(.bookmarkRemoved(BookmarkPlace(bookmark)))
     }
 
     // MARK: - Copying the whole thing
@@ -1296,7 +1312,7 @@ public actor SQLiteBookStore {
     // MARK: - The database itself
 
     @discardableResult
-    private func open() -> OpaquePointer? {
+    func open() -> OpaquePointer? {
         if let database { return database }
 
         var handle: OpaquePointer?
@@ -1345,6 +1361,8 @@ public actor SQLiteBookStore {
         forgetArrangedOrders()
         foldMergesIntoOverrides()
         dropLayoutCaches()
+        createCloudTables()
+        renumberCountedBooks()
     }
 
     /// Adds the columns that say where a book came from, for a store made before it could tell.
@@ -1453,7 +1471,7 @@ public actor SQLiteBookStore {
 
     private func workColumns() -> Set<String> { columns(of: "work") }
 
-    private func columns(of table: String) -> Set<String> {
+    func columns(of table: String) -> Set<String> {
         guard let statement = Statement(open(), "PRAGMA table_info(\(table))") else { return [] }
 
         var names: Set<String> = []
@@ -1869,33 +1887,33 @@ public actor SQLiteBookStore {
         execute("PRAGMA user_version = 6")
     }
 
-    private func userVersion() -> Int {
+    func userVersion() -> Int {
         guard let statement = Statement(open(), "PRAGMA user_version") else { return 0 }
         guard statement.step() else { return 0 }
 
         return statement.integer(0)
     }
 
-    private func transaction(_ body: () -> Void) {
+    func transaction(_ body: () -> Void) {
         execute("BEGIN IMMEDIATE")
         body()
         execute("COMMIT")
     }
 
-    private func execute(_ query: String) {
+    func execute(_ query: String) {
         guard let database = open() else { return }
         guard sqlite3_exec(database, query, nil, nil, nil) != SQLITE_OK else { return }
 
         Self.memoir.error("\(safe: String(cString: sqlite3_errmsg(database)))")
     }
 
-    private func encode(_ value: some Encodable) -> String? {
+    func encode(_ value: some Encodable) -> String? {
         guard let data = try? encoder.encode(value) else { return nil }
 
         return String(bytes: data, encoding: .utf8)
     }
 
-    private func decode<Value: Decodable>(_ type: Value.Type, _ raw: String?) -> Value? {
+    func decode<Value: Decodable>(_ type: Value.Type, _ raw: String?) -> Value? {
         guard let raw else { return nil }
 
         return try? decoder.decode(Value.self, from: Data(raw.utf8))
@@ -1909,7 +1927,7 @@ public actor SQLiteBookStore {
     }
 
     /// A prepared statement, finalised when it goes out of scope.
-    private final class Statement {
+    final class Statement {
         private static let transient = unsafeBitCast(-1, to: sqlite3_destructor_type.self)
 
         private var handle: OpaquePointer?

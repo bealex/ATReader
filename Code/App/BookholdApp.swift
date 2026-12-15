@@ -91,6 +91,15 @@ struct BookholdApp: App {
                     // a re-read that loses one reading position loses it for good.
                     _ = inbox
                 }
+                // Reading kept in step with the reader's other devices, where the build was signed for iCloud.
+                .task {
+                    guard let container = CloudSync.containerIdentifier else { return }
+
+                    await CloudSync.shared.start(container: container) { [session] book in
+                        await CloudArrivals.take(book, session: session)
+                    }
+                    UIApplication.shared.registerForRemoteNotifications()
+                }
                 // The book a fresh install opens with, offered once. A reader who deletes it keeps it
                 // deleted.
                 .task { await FirstBook.offer(through: inbox) }
@@ -105,9 +114,13 @@ struct BookholdApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
-                case .background: BackgroundRefresh.scheduleNext()
+                case .background:
+                    BackgroundRefresh.scheduleNext()
+                    CloudSync.sendBeforeSuspending()
                 // Tokens last a day, so coming back to the app is the moment to renew one.
-                case .active: Task { await session.refresh() }
+                case .active:
+                    Task { await session.refresh() }
+                    Task { await CloudSync.shared.fetch() }
                 default: break
             }
         }

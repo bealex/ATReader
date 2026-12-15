@@ -489,7 +489,7 @@ cmd_archive() {
     xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
     -destination "generic/platform=iOS" -derivedDataPath "$REPO/build/dd-archive" \
     -archivePath "$ARCHIVE" archive \
-    AT_RELEASE_IDENTITY="Apple Distribution" AT_RELEASE_PROFILE="$profile"
+    AT_RELEASE_IDENTITY="Apple Distribution" AT_RELEASE_PROFILE="$profile" AT_APS_ENVIRONMENT=production
 }
 
 # What -exportArchive is told: upload to App Store Connect, signed with the store's profile. Written

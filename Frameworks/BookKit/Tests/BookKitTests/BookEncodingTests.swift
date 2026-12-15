@@ -74,4 +74,26 @@ struct BookEncodingTests {
         // A chapter of book one can never collide with book two's own id.
         #expect(BookNumbering.chapterId(workId: first, index: 5) > BookNumbering.workId(sequence: 2))
     }
+
+    @Test
+    func givesABookTheSameNumberFromItsFingerprintEveryTime() {
+        let shared = BookNumbering.workId(fingerprint: "fb2:id:abc|Проба|Автор")
+
+        #expect(shared == BookNumbering.workId(fingerprint: "fb2:id:abc|Проба|Автор"))
+        #expect(shared != BookNumbering.workId(fingerprint: "fb2:id:abd|Проба|Автор"))
+        #expect(shared != BookNumbering.workId(fingerprint: "fb2:id:abc|Проба|Автор", probe: 1))
+        #expect(BookNumbering.isShared(shared))
+        #expect(!BookNumbering.isShared(BookNumbering.workId(sequence: 12)))
+        #expect(!BookNumbering.isShared(42))
+    }
+
+    /// SQLite hands a number back as a double where it is read as one, so no id may need more than 53 bits.
+    @Test
+    func keepsEverySharedChapterIdExactInADouble() {
+        let lowest = BookNumbering.workId(sequence: 1_000_000 + 7_999_999_999)
+        let deepest = BookNumbering.chapterId(workId: lowest, index: 999_998)
+
+        #expect(Int(Double(deepest)) == deepest)
+        #expect(Double(-deepest) < 9_007_199_254_740_992)
+    }
 }

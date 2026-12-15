@@ -231,6 +231,21 @@ extension LibraryScreen {
 
         private static let hidesSeriesKey = "library.hidesSeries"
 
+        /// True while every book stands on one shelf rather than on a card per writer.
+        var isOneShelf = UserDefaults.standard.bool(forKey: Model.oneShelfDefault) {
+            didSet {
+                guard oldValue != isOneShelf else { return }
+
+                UserDefaults.standard.set(isOneShelf, forKey: Self.oneShelfDefault)
+                forgetFiling()
+            }
+        }
+
+        private static let oneShelfDefault = "library.oneShelf"
+
+        /// What the one shelf is filed under, which no writer's name can be.
+        static let oneShelfKey = "all"
+
         /// The names of the series the reader put together, which are kept in the order they chose
         /// rather than newest first.
         private(set) var madeSeries: Set<String> = [] {
@@ -277,6 +292,9 @@ extension LibraryScreen {
         private(set) var isLoading = false
         private(set) var errorMessage: String?
         private(set) var hasLoaded = false
+
+        /// True until the stored library has been read, which waits behind anything the store does as it opens.
+        private(set) var isOpening = true
 
         /// True while the list is the stored one and the service could not be reached.
         private(set) var isOffline = false
@@ -347,6 +365,7 @@ extension LibraryScreen {
             _ = madeSeries
             _ = filter
             _ = hidesSeries
+            _ = isOneShelf
             _ = hiddenFromReading
             _ = authorNames
         }
@@ -951,6 +970,8 @@ extension LibraryScreen {
         }
 
         private func filedShelves(matching search: ((Book) -> Bool)?) -> [AuthorShelf] {
+            if isOneShelf { return oneShelf(matching: search) }
+
             // Only a writer who leads a book of their own gets a card: an anthology of fifteen writers
             // would otherwise deal a card to each of them.
             let leads = Set(works.map(authorKey(of:)))
@@ -975,6 +996,23 @@ extension LibraryScreen {
                     )
                 }
                 .sorted(by: filter == .reading ? Self.byUpdate : Self.byName)
+        }
+
+        /// Every book on one shelf, series first and then the books that belong to none, whoever wrote them.
+        private func oneShelf(matching search: ((Book) -> Bool)?) -> [AuthorShelf] {
+            let held = groups(matching: search)
+
+            guard !held.isEmpty else { return [] }
+
+            return [
+                AuthorShelf(
+                    key: Self.oneShelfKey,
+                    name: filter.title,
+                    runs: held.filter { $0.series != nil }.sorted(by: Self.byUpdate),
+                    alone: held.filter { $0.series == nil }.sorted(by: Self.byUpdate),
+                    updated: held.map(\.updated).max() ?? .distantPast
+                )
+            ]
         }
 
         /// Reading stands by when the service last changed a writer's books, newest first, so a run
@@ -1247,6 +1285,7 @@ extension LibraryScreen {
                     await DemoLibrary.install()
                     apply(entries: DemoLibrary.books)
                     hasLoaded = true
+                    isOpening = false
                     return
                 }
             #endif
@@ -1254,6 +1293,7 @@ extension LibraryScreen {
             await readSeriesFiling()
             authorNames = await store.authorAliases()
             await showStoredLibrary()
+            isOpening = false
             await reload()
             await adoptServerPositions()
         }
