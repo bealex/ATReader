@@ -607,6 +607,10 @@ struct LibraryList: UIViewControllerRepresentable {
                         height: .absolute(max(1, deep)),
                         under: Design.Space.extraLarge * (1 - going)
                     )
+
+                    // A card with no name, the one shelf, stands under the screen's own title.
+                    guard list.cards.first(where: { $0.id == id })?.name.isEmpty == false else { return section }
+
                     let header = NSCollectionLayoutBoundarySupplementaryItem(
                         layoutSize: NSCollectionLayoutSize(
                             widthDimension: .fractionalWidth(1),

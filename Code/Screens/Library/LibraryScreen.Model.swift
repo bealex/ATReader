@@ -1007,7 +1007,7 @@ extension LibraryScreen {
             return [
                 AuthorShelf(
                     key: Self.oneShelfKey,
-                    name: filter.title,
+                    name: "",
                     runs: held.filter { $0.series != nil }.sorted(by: Self.byUpdate),
                     alone: held.filter { $0.series == nil }.sorted(by: Self.byUpdate),
                     updated: held.map(\.updated).max() ?? .distantPast

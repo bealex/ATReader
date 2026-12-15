@@ -263,9 +263,9 @@ The shelf's name and the menus that act on the whole of it are the navigation ba
 under the title narrows the same shelves as the reader types; the Search tab exists only for the
 catalogue, which is held back for now.
 
-**One shelf**, in the filter menu, stands every book on a single card under the filter's name, series
-first and then the books that belong to none, whoever wrote them. It's kept in user defaults under
-`library.oneShelf`.
+**One shelf**, in the filter menu, stands every book on a single card with no heading of its own,
+series first and then the books that belong to none, whoever wrote them. It's kept in user defaults
+under `library.oneShelf`.
 
 Otherwise a card is one writer's: their series first, then their books that belong to none. Spellings
 of one name, with and without a patronymic or in either order, are one writer (`WriterNames`). Leading a book
