@@ -1082,9 +1082,10 @@ sat a bar's worth below the book's name.
 Where they stand is asked of the system. A folding iPhone keeps a vertical bar down one side of the
 screen in place of the bars at the top, and `DeviceBand` reads which side from `toolbarVerticalEdge`
 (iOS 27.1). Where there is one, the controls go down that column as the system's own buttons do: 24pt
-in from the edge, the way out 120pt down so it clears the clock, the other two at the foot. No inset
-reports how far the status items reach, so that depth is a number of the reader's own. `GlassRow` takes
-an axis so a column of buttons is still one pane of glass.
+in from the edge, the way out just under the status items, the other two at the foot. How far down the
+status reaches comes from `reservedRegions(kind: .occlusion)`, which grows with a Live Activity and lays
+the reader out again when it changes; a system without it gets a fixed depth. `GlassRow` takes an axis
+so a column of buttons is still one pane of glass.
 
 The bar's column arrives as a side inset, 84pt on an unfolded Duo, and the window gives it back the
 moment the status bar is hidden. The page makes no room for it: `DeviceBand.pageInsets` leaves that

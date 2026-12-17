@@ -146,15 +146,17 @@ extension ReaderScreen {
                 GlassRow(.down) { more }
                     .touchArea("more", on: stage)
             }
-            .padding(.top, Self.statusColumnDepth(across: stage.sheetSize))
+            .padding(
+                .top,
+                stage.statusFoot.map { $0 + Design.Space.large } ?? Self.statusColumnDepth(across: stage.sheetSize)
+            )
             .padding([ .bottom, stage.band == .leading ? .leading : .trailing ], Design.Space.huge)
             .frame(maxWidth: .infinity, alignment: stage.band.alignment)
             .ignoresSafeArea()
         }
 
-        /// How far down its column the system's status items reach, with room for one more item, which no
-        /// inset, status bar frame or vertical bar API reports. A folded screen stands its pill lower, under
-        /// its camera.
+        /// How far down its column the status items reach on a system that doesn't say, with room for one more
+        /// item. A folded screen stands its pill lower, under its camera.
         private static func statusColumnDepth(across sheet: CGSize) -> CGFloat {
             min(sheet.width, sheet.height) < foldedScreen ? statusColumnFolded : statusColumnOpen
         }

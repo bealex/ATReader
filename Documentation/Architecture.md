@@ -261,7 +261,8 @@ book saved from a search reaches the shelf at once.
 
 The shelf's name and the menus that act on the whole of it are the navigation bar's. The search field
 under the title narrows the same shelves as the reader types; the Search tab exists only for the
-catalogue, which is held back for now.
+catalogue, which is held back for now. Where the field runs across the list, the cards take its edges,
+so a side column on a folding phone doesn't leave the two out of line.
 
 **One shelf**, in the filter menu, stands every book on a single card with no heading of its own,
 series first and then the books that belong to none, whoever wrote them. It's kept in user defaults

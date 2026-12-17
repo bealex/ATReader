@@ -88,6 +88,8 @@ struct LibraryList: UIViewControllerRepresentable {
         private var relaying: Task<Void, Never>?
         /// A refresh that finished while the finger was still pulling, left to end once it lets go.
         private var endsRefreshingOnRelease = false
+        /// How far the cards stand in from either side of the room the layout gives them.
+        private var sides = Sides.usual
         /// How tall each card stands across the width it was measured at, and the shape of the shelf it
         /// was measured for. A layout asks for every card on every pass, and on every frame of a turn.
         private var measured: [String: (shape: Int, height: CGFloat)] = [:]
@@ -151,7 +153,9 @@ struct LibraryList: UIViewControllerRepresentable {
         }
 
         func make() -> UICollectionViewController {
-            let controller = UICollectionViewController(collectionViewLayout: layout())
+            let controller = ListController(collectionViewLayout: layout())
+
+            controller.laidOut = { [weak self] in self?.alignWithSearch() }
 
             LibraryList.showing = self
 
@@ -399,7 +403,42 @@ struct LibraryList: UIViewControllerRepresentable {
 
         /// The width a card is laid out across, which is the list's own less the insets either side.
         private var cardWidth: CGFloat {
-            (controller?.collectionView.bounds.width ?? 0) - Design.Space.extraLarge * 2
+            guard let collection = controller?.collectionView else { return 0 }
+
+            let room = collection.bounds.width - collection.safeAreaInsets.left - collection.safeAreaInsets.right
+
+            return room - sides.leading - sides.trailing
+        }
+
+        /// Stands the cards' edges under the search field's where it runs across the list.
+        private func alignWithSearch() {
+            guard let collection = controller?.collectionView else { return }
+
+            let found = Sides(under: Self.searchField(over: collection), in: collection) ?? .usual
+
+            guard found != sides else { return }
+
+            sides = found
+            measure(across: cardWidth)
+            collection.collectionViewLayout.invalidateLayout()
+        }
+
+        /// The search field in the navigation bar over the list, while it isn't being typed into: an
+        /// active one makes room for its cancel button.
+        private static func searchField(over collection: UICollectionView) -> UISearchTextField? {
+            var responder: UIResponder? = collection
+
+            while let next = responder?.next, !(next is UINavigationController) { responder = next }
+
+            guard let navigation = responder?.next as? UINavigationController else { return nil }
+
+            func find(in view: UIView) -> UISearchTextField? {
+                if let field = view as? UISearchTextField, field.window != nil, !field.isHidden { return field }
+
+                return view.subviews.lazy.compactMap(find).first
+            }
+
+            return find(in: navigation.navigationBar).flatMap { $0.isEditing ? nil : $0 }
         }
 
         /// Every card the list draws: the ones it holds, and the ones still leaving it, each standing
@@ -591,7 +630,7 @@ struct LibraryList: UIViewControllerRepresentable {
                 case .empty:
                     return Self.section(height: .estimated(Design.Size.avatar * 4))
                 case let .author(id):
-                    let across = available - Design.Space.extraLarge * 2
+                    let across = available - sides.leading - sides.trailing
 
                     guard
                         let deep = height(of: id, across: across)
@@ -605,7 +644,8 @@ struct LibraryList: UIViewControllerRepresentable {
                     // answer twice: the collection view goes round until it trips over itself.
                     let section = Self.section(
                         height: .absolute(max(1, deep)),
-                        under: Design.Space.extraLarge * (1 - going)
+                        under: Design.Space.extraLarge * (1 - going),
+                        sides: sides
                     )
 
                     // A card with no name, the one shelf, stands under the screen's own title.
@@ -632,16 +672,17 @@ struct LibraryList: UIViewControllerRepresentable {
         /// pinned header can run the whole width and cover the books passing under it.
         private static func section(
             height: NSCollectionLayoutDimension,
-            under: CGFloat = Design.Space.extraLarge
+            under: CGFloat = Design.Space.extraLarge,
+            sides: Sides = .usual
         ) -> NSCollectionLayoutSection {
             let size = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1), heightDimension: height)
             let item = NSCollectionLayoutItem(layoutSize: size)
 
             item.contentInsets = NSDirectionalEdgeInsets(
                 top: 0,
-                leading: Design.Space.extraLarge,
+                leading: sides.leading,
                 bottom: 0,
-                trailing: Design.Space.extraLarge
+                trailing: sides.trailing
             )
 
             let section = NSCollectionLayoutSection(
@@ -781,5 +822,45 @@ final class AuthorCardCell: UICollectionViewCell {
 
         card.emptied = 0
         card.aside = 0
+    }
+}
+
+/// How far the cards stand in from either side of the room the list's layout gives them.
+private struct Sides: Equatable {
+    let leading: CGFloat
+    let trailing: CGFloat
+
+    static let usual = Sides(leading: Design.Space.extraLarge, trailing: Design.Space.extraLarge)
+
+    private init(leading: CGFloat, trailing: CGFloat) {
+        self.leading = leading
+        self.trailing = trailing
+    }
+
+    /// In line with `field`, where it runs across most of the list; nothing for one standing aside.
+    @MainActor
+    init?(under field: UISearchTextField?, in collection: UICollectionView) {
+        guard let field else { return nil }
+
+        let frame = field.convert(field.bounds, to: collection)
+        let safe = collection.safeAreaInsets
+        let left = frame.minX - safe.left
+        let right = collection.bounds.width - safe.right - frame.maxX
+
+        guard frame.width > collection.bounds.width / 2, left >= 0, right >= 0 else { return nil }
+
+        let isRightToLeft = collection.effectiveUserInterfaceLayoutDirection == .rightToLeft
+
+        self.init(leading: (isRightToLeft ? right : left).rounded(), trailing: (isRightToLeft ? left : right).rounded())
+    }
+}
+
+/// The list's controller, which says when it has been laid out, the navigation bar over it included.
+private final class ListController: UICollectionViewController {
+    var laidOut: (() -> Void)?
+
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        laidOut?()
     }
 }

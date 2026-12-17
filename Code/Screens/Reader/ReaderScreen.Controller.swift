@@ -364,6 +364,17 @@ extension ReaderScreen {
             placeSheets()
         }
 
+        /// How far down the status column on `band`'s side reaches, from what the system says it covers there.
+        @available(iOS 27.1, *)
+        private static func statusFoot(in view: UIView, down band: DeviceBand) -> CGFloat? {
+            let column = view.reservedRegions(kind: .occlusion)
+                .map(\.frame)
+                .filter { $0.minY < view.bounds.midY }
+                .filter { band == .leading ? $0.midX < view.bounds.midX : $0.midX > view.bounds.midX }
+
+            return column.map(\.maxY).max()
+        }
+
         /// Takes the page's size and the device's own insets from the window, which keeps both whatever
         /// chrome is on screen.
         private func applyWindowMetrics() {
@@ -401,6 +412,12 @@ extension ReaderScreen {
                 stage.topBar = last
             } else if band != .top, stage.topBar != nil {
                 stage.topBar = nil
+            }
+
+            if #available(iOS 27.1, *), standsWhole {
+                let foot = band.isDownASide ? Self.statusFoot(in: view, down: band) : nil
+
+                if stage.statusFoot != foot { stage.statusFoot = foot }
             }
 
             if stage.sheetSize != window.bounds.size {

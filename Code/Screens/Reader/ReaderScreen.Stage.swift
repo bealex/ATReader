@@ -63,6 +63,9 @@ extension ReaderScreen {
         /// and how far in from the right edge it stops, which moves with whatever the status shows.
         var topBar: (middle: CGFloat, trailing: CGFloat)?
 
+        /// How far down the status column on the band's side reaches, where the system says.
+        var statusFoot: CGFloat?
+
         /// How far down the status's middle stands, and how far in from the right edge it reaches.
         var statusMiddle: CGFloat { topBar?.middle ?? Self.statusMiddle }
         var statusReach: CGFloat { topBar?.trailing ?? Self.statusReach }
