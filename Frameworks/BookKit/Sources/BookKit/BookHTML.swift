@@ -672,7 +672,7 @@ public enum BookHTML {
                         isRightAligned: isRightAligned(inside: attributes),
                         isInset: isInset(inside: attributes),
                         isSource: isSource(inside: attributes),
-                        isVerse: isVerse(inside: attributes)
+                        isVerse: isVerse(inside: attributes) || centered && isItalic(read.text, styles: read.styles)
                     ))
                     index += 1
             }
@@ -1076,6 +1076,24 @@ public enum BookHTML {
         }
 
         return result as String
+    }
+
+    /// Whether italics run over the whole of `text`, which is how a book without verse markup writes a
+    /// line of a poem when it centres it as well.
+    private static func isItalic(_ text: String, styles: [StyleMark]) -> Bool {
+        let length = (text as NSString).length
+
+        guard length > 0, !isSceneBreak(text) else { return false }
+
+        var covered = 0
+
+        for mark in styles.filter({ $0.emphasis == .italic }).sorted(by: { $0.location < $1.location }) {
+            guard mark.location <= covered else { return false }
+
+            covered = max(covered, mark.location + mark.length)
+        }
+
+        return covered >= length
     }
 
     /// Every `#id` the chapter's anchors point at.

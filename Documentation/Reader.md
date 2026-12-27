@@ -137,7 +137,12 @@ A poem is set as the poet broke it, and the book says which blocks are poems rat
 guessing it from how short the lines are. FB2 marks verse outright, `<v>` inside a `<poem>`, and the
 parser carries that across as `data-verse="1"` on the block, which reaches the page as
 `Paragraph.isVerse`. A short-line heuristic would catch dialogue, list items, addresses and signatures,
-all of which are short for reasons of their own.
+all of which are short for reasons of their own. The service's editor has no verse element, so its
+authors centre each line and set it in italics; `BookHTML` takes a centred block wholly in italics as
+verse.
+
+A poem stands in a line of air either side. The air above is laid under the block before it rather
+than over the poem's first line, so a poem opening a page starts at the top like any other text.
 
 Such a block is never justified and never hyphenated: a line of verse ends where it ends, and filling
 it to the measure or breaking a word across it are both the page overruling the poem.

@@ -129,6 +129,30 @@ struct QuotedPassageTests {
         #expect(content.paragraphs.first?.isVerse == true)
     }
 
+    /// A line of air under the block before a poem and under the poem's last line, and none inside it.
+    @Test
+    func aPoemStandsInALineOfAirEitherSide() async {
+        let laid = await layout(
+            of: """
+                <p>Один.</p><p>Два.</p>
+                <p style="text-align: center"><em>Три четыре</em></p><p style="text-align: center"><em>Пять шесть</em></p>
+                <p>Семь.</p>
+                """
+        )
+        let heights = laid.typesetLines.map(\.height)
+
+        guard
+            heights.count == 5
+        else {
+            Issue.record("expected five lines, got \(heights.count)")
+            return
+        }
+
+        #expect(heights[1] > heights[0], "no air above the poem")
+        #expect(heights[2] == heights[0], "air inside the poem")
+        #expect(heights[3] > heights[2], "no air below the poem")
+    }
+
     /// Long enough to wrap several times, so a paragraph has lines to compare.
     private static let filler = String(repeating: "Один два три четыре пять шесть семь. ", count: 6)
 

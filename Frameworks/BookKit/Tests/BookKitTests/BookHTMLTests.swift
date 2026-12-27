@@ -139,4 +139,17 @@ struct BookHTMLTests {
 
         #expect(took < .seconds(2))
     }
+
+    @Test
+    func aCentredLineWhollyInItalicsIsVerse() {
+        let verse = BookHTML.paragraphs(from: "<p style=\"text-align: center\"><em>Kilo lima,</em></p>")
+        let plain = BookHTML.paragraphs(from: "<p style=\"text-align: center\">Kilo lima,</p>")
+        let partly = BookHTML.paragraphs(from: "<p style=\"text-align: center\"><em>Kilo</em> lima,</p>")
+        let leftAligned = BookHTML.paragraphs(from: "<p><em>Kilo lima,</em></p>")
+
+        #expect(verse.first?.isVerse == true)
+        #expect(plain.first?.isVerse == false)
+        #expect(partly.first?.isVerse == false)
+        #expect(leftAligned.first?.isVerse == false)
+    }
 }

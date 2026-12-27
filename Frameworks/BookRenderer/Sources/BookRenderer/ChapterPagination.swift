@@ -245,6 +245,7 @@ public enum ChapterPagination {
         let closing: [Bool]
         /// Which blocks name whose words stood above them.
         let sources: [Bool]
+        let verses: [Bool]
 
         init(_ paragraphs: [Paragraph], language: String?, style: ChapterTextStyle) {
             self.style = style
@@ -257,6 +258,7 @@ public enum ChapterPagination {
             opening = TitleBlock.opening(levels)
             closing = TitleBlock.closing(levels)
             sources = paragraphs.map(\.isSource)
+            verses = paragraphs.map(\.isVerse)
         }
     }
 
@@ -418,8 +420,14 @@ public enum ChapterPagination {
         let apart = setting.sources[index] || (index > 0 && setting.sources[index - 1])
         let quoted = apart && air == 0 ? line : 0
         let after = setting.closing[index] ? setting.gap + TitleBlock.gap(after: air) * line : setting.gap
+        // A poem stands in a line of air either side, laid under the block before it rather than over its
+        // own first line, so a poem opening a page doesn't start a line down.
+        let verses = setting.verses
+        let isNext = index + 1 < verses.count
+        let edgesAPoem = isNext && verses[index] != verses[index + 1]
+        let verseAir = edgesAPoem && !setting.closing[index] ? line : 0
 
-        return (air * line + quoted, after)
+        return (air * line + quoted, after + verseAir)
     }
 
     /// Sets the stretches a formula drops below the line or lifts above it.
