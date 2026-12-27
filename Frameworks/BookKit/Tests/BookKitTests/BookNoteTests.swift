@@ -31,6 +31,33 @@ struct BookNoteTests {
         #expect(chapter.notes[mark.noteId]?.marker == "1")
     }
 
+    @Test
+    func aBracketedNumberWithALaterParagraphOpeningOnItIsANote() throws {
+        let chapter = BookHTML.chapter(
+            from: """
+                <p>Kilo lima<span>[1]</span> mike, oscar[2] papa.</p>
+                <p>Quebec.</p>
+                <p><span><span>[1]</span></span><span>A note about the lima.</span></p>
+                <p>[2] A note about the oscar.</p>
+                """
+        )
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Kilo lima[1] mike, oscar[2] papa.", "Quebec." ])
+
+        let marks = chapter.paragraphs[0].notes
+        #expect(marks.map(\.range) == [ NSRange(location: 9, length: 3), NSRange(location: 24, length: 3) ])
+        #expect(chapter.notes[marks[0].noteId]?.text == "A note about the lima.")
+        #expect(chapter.notes[marks[1].noteId]?.text == "A note about the oscar.")
+    }
+
+    @Test
+    func aBracketedNumberWithNothingOpeningOnItLaterStaysText() {
+        let chapter = BookHTML.chapter(from: "<p>[1] Kilo.</p><p>Lima[1] mike.</p>")
+
+        #expect(chapter.paragraphs.map(\.text) == [ "[1] Kilo.", "Lima[1] mike." ])
+        #expect(chapter.notes.isEmpty)
+    }
+
     /// The whole point of leaving the marker alone: a reading position counts these characters.
     @Test
     func theMarkerKeepsTheCharactersTheTextGaveIt() {
