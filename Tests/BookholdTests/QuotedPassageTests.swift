@@ -129,6 +129,23 @@ struct QuotedPassageTests {
         #expect(content.paragraphs.first?.isVerse == true)
     }
 
+    /// A line of verse too long for the measure breaks near its middle rather than as late as it can.
+    @Test
+    func aVerseRunoverBreaksNearItsMiddle() async {
+        let line = String(repeating: "Один два три четыре пять. ", count: 3)
+        let laid = await layout(of: "<p style=\"text-align: center\"><em>\(line)</em></p>")
+        let widths = laid.typesetLines.map(\.width)
+
+        guard
+            let widest = widths.max(), let narrowest = widths.min(), widths.count > 1
+        else {
+            Issue.record("expected the line to run over")
+            return
+        }
+
+        #expect(widest - narrowest < Self.context.textSize.width / 4, "the pieces are \(widths)")
+    }
+
     /// A line of air under the block before a poem and under the poem's last line, and none inside it.
     @Test
     func aPoemStandsInALineOfAirEitherSide() async {

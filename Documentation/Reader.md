@@ -147,8 +147,9 @@ than over the poem's first line, so a poem opening a page starts at the top like
 Such a block is never justified and never hyphenated: a line of verse ends where it ends, and filling
 it to the measure or breaking a word across it are both the page overruling the poem.
 
-A line too long for the column runs over, and the runover stands against the far edge. Set at the near
-edge it reads as the next line of the poem rather than as the rest of this one, which is the whole
+A line too long for the column runs over in as few pieces as it must, cut as evenly as the words
+allow, so a line broken in two breaks near its middle. The runover stands against the far edge. Set at
+the near edge it reads as the next line of the poem rather than as the rest of this one, which is the whole
 complaint against wrapping verse like prose. A poem the book centred keeps its own axis, where a
 runover already reads as a continuation. `ColumnComposer.origin(of:drawn:ruler:)` settles it, off
 `ParagraphRuler.isVerse`, which the typesetter puts on the run as `.verseLine`.

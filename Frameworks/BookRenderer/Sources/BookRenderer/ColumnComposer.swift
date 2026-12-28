@@ -132,6 +132,10 @@ public final class ColumnComposer {
         /// The least a paragraph's last line may hold before it reads as a stub, against the measure.
         static let shortestLastLine: CGFloat = 0.16
         static let shortLastLinePenalty: Double = 1.4
+        /// What each line of a line of verse costs, dear enough that a runover is only ever a last resort.
+        static let verseLinePenalty: Double = 100
+        /// How uneven the pieces of a line of verse that ran over may be, so it breaks near its middle.
+        static let verseBalancePenalty: Double = 8
 
         /// How much of a character may sit outside the measure, against its own width.
         ///
@@ -645,6 +649,14 @@ public final class ColumnComposer {
 
         // The book asked for this line to end here, so it costs nothing to have stopped short.
         guard !piece.isForced else { return 0 }
+
+        // A line of verse that runs over is cut into pieces as even as the words allow, the last included.
+        if ruler.isVerse {
+            let loose = Double(piece.slack / max(1, piece.available))
+
+            return Rules.verseLinePenalty + Rules.verseBalancePenalty * loose * loose
+        }
+
         guard !piece.isLast else { return lastLineCost(piece, ruler: ruler) }
         guard
             piece.fills
