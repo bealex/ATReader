@@ -102,6 +102,11 @@ and nested where the file nested them. They are recorded as the file is walked, 
 already was, because the words arrive as characters with no tags in them: what is kept is where each
 mark opened and closed. The words themselves are untouched, since a reading position counts them.
 
+A file typed in Word can carry characters set in the Symbol font, stored as U+F000 plus their place in
+that font, where no other font draws anything. `SymbolFont` reads them as the characters the font shows,
+one for one so a position still counts the same: U+F0B7 is `•`, and U+F0BE, a rule in the font, is
+typed as a dash and becomes `—`.
+
 How a block is set comes from where the file put it rather than from anything it styles. A paragraph
 inside an `<epigraph>` or a `<cite>` is a passage quoted rather than told, and is held off the edge the
 way the reader already holds one. A `<poem>` is centred. A `<text-author>` stays with whatever it names,
