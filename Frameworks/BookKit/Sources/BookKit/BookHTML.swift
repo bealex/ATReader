@@ -634,12 +634,12 @@ public enum BookHTML {
     /// further down under `id="n1"`. Those words are lifted out and the block holding them dropped, so
     /// a note reads where it is referred to rather than as a stray paragraph at the foot of the
     /// chapter. An anchor carrying its note on a `title` attribute instead is read the same way, and so
-    /// is a bare `[1]` with a later paragraph opening on the same `[1]`.
+    /// is a hand-typed mark with a later paragraph opening on it (``HandTypedNotes``).
     ///
     /// The marker keeps exactly the characters the text gave it. A reading position is an offset into
     /// this text, so a renumbered marker would move the reader's place in every book on the device.
     public static func chapter(from html: String) -> ChapterMarkup {
-        let html = linkingBracketNotes(in: levelling(html))
+        let html = HandTypedNotes.linking(in: levelling(html))
         let bodies = noteBodies(among: referencedIds(in: html), in: html)
         let body = removing(bodies.values.map(\.range), from: html)
         let blocks = blocks(in: body)
@@ -1033,57 +1033,6 @@ public enum BookHTML {
         }
 
         return result
-    }
-
-    /// A paragraph that opens on a bracketed number, with nothing but markup before it.
-    private static let bracketNote = try! NSRegularExpression(pattern: #"<p\b([^>]*)>((?:\s|<[^>]+>)*)\[(\d{1,3})\]"#)
-    private static let bracketMark = try! NSRegularExpression(pattern: #"\[(\d{1,3})\]"#)
-
-    /// Links a hand-typed `[1]` to the later paragraph that opens on the same `[1]`, the shape an anchor
-    /// and its note would have had. A chapter that links its notes already is left as it is.
-    private static func linkingBracketNotes(in html: String) -> String {
-        guard html.contains("["), !html.contains("href=\"#") else { return html }
-
-        let text = html as NSString
-        let whole = NSRange(location: 0, length: text.length)
-        var notes: [String: NSTextCheckingResult] = [:]
-
-        for found in bracketNote.matches(in: html, range: whole) {
-            let number = text.substring(with: found.range(at: 3))
-
-            if notes[number] == nil, !text.substring(with: found.range(at: 1)).contains("id=") { notes[number] = found }
-        }
-
-        guard !notes.isEmpty else { return html }
-
-        let leading = Set(notes.values.map { NSMaxRange($0.range) })
-        // Each edit replaces a range; applied from the end so the earlier ranges still hold.
-        var edits: [(range: NSRange, text: String)] = []
-
-        for (number, note) in notes {
-            let id = "bracket-note-\(number)"
-            let marks = bracketMark.matches(in: html, range: NSRange(location: 0, length: note.range.location))
-                .filter { text.substring(with: $0.range(at: 1)) == number && !leading.contains(NSMaxRange($0.range)) }
-
-            guard !marks.isEmpty else { continue }
-
-            for mark in marks {
-                edits.append((mark.range, "<a href=\"#\(id)\">\(text.substring(with: mark.range))</a>"))
-            }
-
-            let opening =
-                "<p id=\"\(id)\"\(text.substring(with: note.range(at: 1)))>\(text.substring(with: note.range(at: 2)))"
-
-            edits.append((note.range, opening))
-        }
-
-        let result = NSMutableString(string: html)
-
-        for edit in edits.sorted(by: { $0.range.location > $1.range.location }) {
-            result.replaceCharacters(in: edit.range, with: edit.text)
-        }
-
-        return result as String
     }
 
     /// Whether italics run over the whole of `text`, which is how a book without verse markup writes a

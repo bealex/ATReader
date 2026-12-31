@@ -437,8 +437,12 @@ markup. Everything after that reads one shape.
 A note nothing points at stays in the chapter as ordinary text, since it was never a note; an anchor
 with nothing behind it stays as the characters it always was, rather than opening an empty popup. An
 anchor carrying its words on a `title` attribute is read the same way as one pointing at a block. A hand-typed
-`[1]` is linked to the first later paragraph that opens on the same `[1]` before any of this runs, so it
-becomes an anchor and its note; a chapter whose notes are linked already is left alone.
+note is linked before any of this runs (`HandTypedNotes`): a mark in the text, `[1]`, `{1}`, one to
+three stars or a superscript number, and a later paragraph opening on the same mark. That paragraph
+stands either right after the one holding the mark, with only other notes between, or in a block of
+notes closing the chapter, which may run over unmarked paragraphs and takes a row of marks just before
+it along. A star is a mark only after a word and before none, so `ж*пу` and `(1–6)*Сила` stay text. A
+chapter whose notes are linked already is left alone.
 
 **The marker keeps the characters the text gave it.** A reading position is an offset into that text,
 so renumbering a marker would move the reader's place in every book already on the device. What

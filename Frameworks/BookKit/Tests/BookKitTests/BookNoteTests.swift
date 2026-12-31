@@ -184,4 +184,79 @@ struct BookNoteTests {
         #expect(chapter.paragraphs[0].text == "India JLT kilo.")
         #expect(chapter.paragraphs[0].notes.isEmpty)
     }
+
+    // MARK: - Hand-typed notes
+
+    @Test
+    func aStarredWordWithItsNoteInTheNextParagraphIsANote() {
+        let chapter = BookHTML.chapter(from: "<p>Kilo lima* mike.</p><p>* A note about the lima.</p><p>Oscar.</p>")
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Kilo lima* mike.", "Oscar." ])
+        #expect(chapter.paragraphs[0].notes.map(\.range) == [ NSRange(location: 9, length: 1) ])
+        #expect(chapter.notes[chapter.paragraphs[0].notes[0].noteId]?.text == "A note about the lima.")
+    }
+
+    @Test
+    func oneAndTwoStarsInAParagraphFindTheirOwnNotes() {
+        let chapter = BookHTML.chapter(from: "<p>Kilo* lima** mike.</p><p>* One.</p><p>** Two.</p>")
+        let marks = chapter.paragraphs[0].notes
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Kilo* lima** mike." ])
+        #expect(marks.map(\.range) == [ NSRange(location: 4, length: 1), NSRange(location: 10, length: 2) ])
+        #expect(marks.map { chapter.notes[$0.noteId]?.text } == [ "One.", "Two." ])
+    }
+
+    @Test
+    func aStarInsideAWordOrBeforeOneIsNotAMark() {
+        let html = "<p>Иди ты в ж*пу, урон (1–6)*Сила.</p><p>* Звезда.</p>"
+        let chapter = BookHTML.chapter(from: html)
+
+        #expect(chapter.paragraphs.count == 2)
+        #expect(chapter.notes.isEmpty)
+    }
+
+    @Test
+    func aParagraphOpeningOnAStarFarFromItsMarkStaysText() {
+        let chapter = BookHTML.chapter(from: "<p>Kilo lima*.</p><p>Mike.</p><p>* Oscar.</p><p>Papa.</p>")
+
+        #expect(chapter.paragraphs.count == 4)
+        #expect(chapter.notes.isEmpty)
+    }
+
+    @Test
+    func aSuperscriptNumberIsAMark() {
+        let chapter = BookHTML.chapter(from: "<p>Kilo lima¹ mike.</p><p>¹ A note.</p>")
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Kilo lima¹ mike." ])
+        #expect(chapter.notes[chapter.paragraphs[0].notes[0].noteId]?.text == "A note.")
+    }
+
+    /// Closing notes after a row of marks run on over the paragraphs that open on no mark of their own.
+    @Test
+    func aNoteAfterTheClosingMarksRunsOverSeveralParagraphs() {
+        let chapter = BookHTML.chapter(
+            from: """
+                <p>Kilo[1] lima[2].</p>
+                <p>November.</p>
+                <p style="text-align:center">***</p>
+                <p><span>[1]</span> Mike one.</p><p>Mike two.</p><p>Mike three.</p>
+                <p><span>[2]</span> Oscar.</p>
+                """
+        )
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Kilo[1] lima[2].", "November." ])
+
+        let marks = chapter.paragraphs[0].notes
+        let line = "\u{2028}"
+        #expect(chapter.notes[marks[0].noteId]?.text == "Mike one.\(line)Mike two.\(line)Mike three.")
+        #expect(chapter.notes[marks[1].noteId]?.text == "Oscar.")
+    }
+
+    @Test
+    func withoutClosingMarksAParagraphAfterTheNotesEndsThem() {
+        let chapter = BookHTML.chapter(from: "<p>Kilo[1].</p><p>Lima.</p><p>[1] Mike.</p><p>Oscar.</p>")
+
+        #expect(chapter.paragraphs.count == 4)
+        #expect(chapter.notes.isEmpty)
+    }
 }
