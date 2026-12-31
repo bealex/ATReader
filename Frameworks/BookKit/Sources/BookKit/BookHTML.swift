@@ -639,7 +639,7 @@ public enum BookHTML {
     /// The marker keeps exactly the characters the text gave it. A reading position is an offset into
     /// this text, so a renumbered marker would move the reader's place in every book on the device.
     public static func chapter(from html: String) -> ChapterMarkup {
-        let html = HandTypedNotes.linking(in: levelling(SymbolFont.readable(html)))
+        let html = HandTypedNotes.linking(in: levelling(StressCodes.readable(SymbolFont.readable(html))))
         let bodies = noteBodies(among: referencedIds(in: html), in: html)
         let body = removing(bodies.values.map(\.range), from: html)
         let blocks = blocks(in: body)

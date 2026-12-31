@@ -118,6 +118,9 @@ that font, where no other font draws anything. `SymbolFont` reads them as the ch
 one for one so a position still counts the same: U+F0B7 is `•`, and U+F0BE, a rule in the font, is
 typed as a dash and becomes `—`.
 
+A converter's stress codes, `временн<W0>а<D>я`, arrive as text. `StressCodes` puts an acute over a
+single coded vowel and sets a longer coded stretch in italics.
+
 How a block is set comes from where the file put it rather than from anything it styles. A paragraph
 inside an `<epigraph>` or a `<cite>` is a passage quoted rather than told, and is held off the edge the
 way the reader already holds one. A `<poem>` is centred. A `<text-author>` stays with whatever it names,
