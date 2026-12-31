@@ -57,7 +57,7 @@ struct PlateCasesTests {
         Case(name: "a full plate ends the chapter", before: 0.5, plates: [ .full ], between: nil, after: 0, forward: "26 | P | 13", backward: "title | 26 | P | 13"),
         Case(name: "a full plate with two lines after it ends the chapter", before: 0.5, plates: [ .full ], between: nil, after: 2, forward: "26 | P | 15", backward: "title | 26 | P | 15"),
         Case(name: "a full plate, then a heading", before: 0.5, plates: [ .full ], between: "<h2>Часть вторая</h2>", after: 40, forward: "26 | P | 17 | 26 | 10", backward: "title | 26 | P | 17 | 26 | 10"),
-        Case(name: "a full plate, then a scene break", before: 0.5, plates: [ .full ], between: "<p>* * *</p>", after: 40, forward: "26 | 25 | P | 24 | 4", backward: "title | 24 | P | 25 | 26 | 4"),
+        Case(name: "a full plate, then a scene break", before: 0.5, plates: [ .full ], between: "<p>* * *</p>", after: 40, forward: "26 | P | 23 | 26 | 4", backward: "title | 26 | P | 23 | 26 | 4"),
         Case(name: "two full plates in a row", before: 0.5, plates: [ .full, .full ], between: nil, after: 40, forward: "26 | P | 26 | P | 23 ~0.9 | 4", backward: "title | 13 | 26 | P | P | 10 ~15.2 | 26 | 4"),
         Case(name: "a full plate opens the chapter", before: -1, plates: [ .full ], between: nil, after: 40, forward: "P | 26 | 14", backward: "title | P | 26 | 14"),
         Case(name: "half a page of text before a half plate", before: 0.5, plates: [ .half ], between: nil, after: 40, forward: "26 | 13+P+4 | 26 | 10", backward: "title | 26 | 13+P+4 | 26 | 10"),

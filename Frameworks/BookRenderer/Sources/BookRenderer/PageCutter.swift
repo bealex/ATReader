@@ -347,12 +347,15 @@ struct PageCutter: Sendable {
         else { return nil }
 
         var used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+        let before = used - (limit > start ? droppedAir(first: start, last: limit - 1) : 0)
 
         guard
-            room - used >= referenceLineHeight,
-            plateTakesItsOwnPage(after: limit, from: start, used: used, available: room)
+            room - before >= referenceLineHeight,
+            plateTakesItsOwnPage(after: limit, from: start, used: before, available: room)
         else { return nil }
 
+        // The page's lines skip the plate, so the air its edges leave off is reckoned without it.
+        let opening = limit > start ? start : limit + 1
         var candidates: [(end: Int, broken: Int)] = []
         var end = limit + 1
         // A break needs the line after it to be judged, except at the chapter's end, which is no break.
@@ -363,7 +366,7 @@ struct PageCutter: Sendable {
 
             let squeeze = CGFloat(end - start - 1) * ChapterLayout.Rules.tightening
 
-            guard used <= room + squeeze else { break }
+            guard used - droppedAir(first: opening, last: end) <= room + squeeze else { break }
 
             end += 1
             candidates.append((end, end == slugs.count ? 0 : brokenRules(breakingAt: end, from: start)))
@@ -375,7 +378,9 @@ struct PageCutter: Sendable {
         // up the text fills the page instead.
         guard
             let chosen = candidates.last(where: { $0.broken == fewest }),
-            room - (slugs[start ..< chosen.end].reduce(CGFloat(0)) { $0 + $1.height } - slugs[limit].height)
+            room
+                - (slugs[start ..< chosen.end].reduce(CGFloat(0)) { $0 + $1.height } - slugs[limit].height
+                    - droppedAir(first: opening, last: chosen.end - 1))
                 < referenceLineHeight
         else { return nil }
 
@@ -393,7 +398,9 @@ struct PageCutter: Sendable {
             !slugs[start ..< limit].contains(where: \.isImage)
         else { return false }
 
-        let used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+        let used =
+            slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
+            - droppedAir(first: start, last: limit - 1)
 
         return room - used >= referenceLineHeight
             && plateTakesItsOwnPage(after: limit, from: start, used: used, available: room)
@@ -410,8 +417,14 @@ struct PageCutter: Sendable {
 
         var used = slugs[start ..< limit].reduce(CGFloat(0)) { $0 + $1.height }
         let squeeze = CGFloat(limit - start) * ChapterLayout.Rules.tightening
+        let standing = used - (limit > start ? droppedAir(first: start, last: limit - 1) : 0)
 
-        guard room - used >= referenceLineHeight, used + slugs[plate].leastHeight > room + squeeze else { return nil }
+        guard
+            room - standing >= referenceLineHeight,
+            standing + slugs[plate].leastHeight > room + squeeze
+        else {
+            return nil
+        }
 
         var candidates: [(start: Int, broken: Int)] = []
         var first = plate
@@ -423,7 +436,7 @@ struct PageCutter: Sendable {
 
             let squeeze = CGFloat(limit - first) * ChapterLayout.Rules.tightening
 
-            guard used <= room + squeeze else { break }
+            guard used - droppedAir(first: first - 1, last: limit - 1) <= room + squeeze else { break }
 
             first -= 1
             candidates.append((first, first == 0 ? 0 : brokenRules(breakingAt: first, from: max(0, first - 1))))
