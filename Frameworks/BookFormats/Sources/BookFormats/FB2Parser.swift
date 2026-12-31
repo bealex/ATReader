@@ -553,7 +553,7 @@ public enum FB2Parser {
                     // A paragraph inside a title names the section rather than opening it.
                     if path.contains("title") {
                         addTitleLine()
-                    } else {
+                    } else if !namedHeading(), !setAsHeading() {
                         append(text, setting: setting)
                     }
                 // A subtitle carrying nothing but the marks of a scene break is a break, whatever the
@@ -585,6 +585,73 @@ public enum FB2Parser {
 
             let closed = title.last.map { ".!?…:;".contains($0) } ?? false
             open[open.count - 1].title = title + (closed ? " " : ". ") + line
+        }
+
+        /// Where a heading set as a paragraph gave only its number: the section it stands in and how many
+        /// lines that held, so only the paragraph straight after it can name it.
+        private var unnamedHeading: (depth: Int, lines: Int)?
+
+        /// Takes a paragraph set in bold and saying what a heading says as one: the title of a section
+        /// that has neither title nor text yet, or a heading that cuts the section further down.
+        private func setAsHeading() -> Bool {
+            guard
+                inSection,
+                setting == .plain,
+                !isVerse,
+                let line = text.trimmed.nilWhenEmpty,
+                isAllStrong
+            else {
+                return false
+            }
+
+            let heading = HeadingLine(line)
+            let section = open[open.count - 1]
+
+            guard heading != .none, section.title == nil || !section.lines.isEmpty else { return false }
+
+            if section.title == nil, section.lines.isEmpty {
+                open[open.count - 1].title = line
+            } else {
+                marks = []
+                append(line, setting: .centred, titleLevel: 2)
+            }
+            if heading == .number { unnamedHeading = (open.count, open[open.count - 1].lines.count) }
+
+            return true
+        }
+
+        /// Adds a short line straight after a heading that gave only its number to that heading.
+        private func namedHeading() -> Bool {
+            defer { unnamedHeading = nil }
+
+            guard
+                let unnamed = unnamedHeading,
+                setting == .plain,
+                unnamed == (open.count, open[open.count - 1].lines.count),
+                let name = text.trimmed.nilWhenEmpty,
+                HeadingLine.canName(name)
+            else { return false }
+
+            if unnamed.lines == 0 {
+                open[open.count - 1].title = "\(open[open.count - 1].title ?? ""). \(name)"
+            } else {
+                let heading = open[open.count - 1].lines.removeLast()
+                open[open.count - 1].lines.append(
+                    heading.replacingOccurrences(of: "</h2>", with: ". \(Self.escaped(name))</h2>")
+                )
+            }
+
+            return true
+        }
+
+        /// True where one `<strong>` covers every word of the paragraph being read.
+        private var isAllStrong: Bool {
+            let leading = text.prefix { $0.isWhitespace }.count
+            let trailing = text.reversed().prefix { $0.isWhitespace }.count
+
+            return marks.contains {
+                $0.open == Self.strength.open && $0.start <= leading && $0.stop >= text.count - trailing
+            }
         }
 
         /// How a block is set, which comes from where the file put it rather than from any styling.

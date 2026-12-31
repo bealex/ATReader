@@ -72,6 +72,13 @@ A section's `<title>` names it whole: its lines are joined into one, so `Час�
 "Часть I. Рекрутер", which the heading sets as a number and a name. Left in the text, the second line
 stood as a centred line of its own on top of whatever opened the chapter.
 
+Some files set a chapter's heading as a paragraph in bold instead of a title. A bold line that says
+what a heading says, a division's word with a number ("Глава 2", "Глава 1. Отщепенец") or one that needs
+none ("Эпилог."), names the section it opens when that has no title or text yet, and cuts the section
+as a heading anywhere further down. A number alone takes the short line straight after it as its name.
+`HeadingLine` holds the words; a bold line repeating a title already given, or one like "Часть тела",
+stays text.
+
 A body's own `<title>` doesn't come across at all, because it names the book rather than a chapter and
 the reader shows it before the first page anyway. A plate repeating the cover the description already
 named is dropped for the same reason.

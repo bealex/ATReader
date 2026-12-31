@@ -84,6 +84,41 @@ struct FB2FrontMatterTests {
         #expect(!read.sections[1].html.contains("Сюдым"))
     }
 
+    /// A bold line numbering a chapter is a heading, whether it opens an untitled section or stands
+    /// in the middle of one.
+    @Test
+    func aBoldLineNumberingAChapterIsItsHeading() throws {
+        let read = try book(
+            """
+            <section>
+              <p><strong>Пролог</strong></p><p>Раз.</p>
+              <p><strong>Глава 1. Тудым</strong></p><p>Два.</p>
+              <p><strong>Глава 2</strong></p><p>Сюдым</p><p>Три.</p>
+            </section>
+            """
+        )
+
+        #expect(read.sections.map(\.title) == [ "Пролог", "Глава 1. Тудым", "Глава 2. Сюдым" ])
+        #expect(read.sections.map(\.html) == [ "<p>Раз.</p>", "<p>Два.</p>", "<p>Три.</p>" ])
+    }
+
+    /// A bold line that only opens on a heading's word, or repeats a title already given, stays text.
+    @Test
+    func aBoldLineThatNamesNoDivisionStaysText() throws {
+        let read = try book(
+            """
+            <section><title><p>Глава 1</p></title>
+              <p><strong>Глава 1</strong></p>
+              <p><strong>Часть тела</strong></p><p>Раз.</p>
+            </section>
+            """
+        )
+
+        #expect(read.sections.map(\.title) == [ "Глава 1" ])
+        #expect(read.sections[0].html.contains("<strong>Глава 1</strong>"))
+        #expect(read.sections[0].html.contains("<strong>Часть тела</strong>"))
+    }
+
     /// A body's own title names the book, which the reader shows before the first page anyway.
     @Test
     func dropsTheTitleTheBodyGivesTheBook() throws {
