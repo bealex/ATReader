@@ -832,12 +832,26 @@ public final class ChapterLayout {
     func depth(of number: Int, on page: Page) -> CGFloat {
         if let plate = page.plate, plate.line == number { return plate.height }
 
-        return line(number).height - trim(of: number, on: page)
+        let edge = edgeAir(of: number, on: page)
+
+        return line(number).height - trim(of: number, on: page) - edge.above - edge.below
     }
 
     /// Where a line's baseline stands below its own top on a page.
     func baseline(of number: Int, on page: Page) -> CGFloat {
-        line(number).baseline - trim(of: number, on: page)
+        line(number).baseline - trim(of: number, on: page) - edgeAir(of: number, on: page).above
+    }
+
+    /// The air a page leaves off a line at its head or its foot, which only a row of marks carries.
+    private func edgeAir(of number: Int, on page: Page) -> (above: CGFloat, below: CGFloat) {
+        let line = line(number)
+
+        guard line.airAbove > 0 || line.airBelow > 0 else { return (0, 0) }
+
+        let drawn = page.drawn
+        let closes = number == drawn.last
+
+        return (number == drawn.first || closes ? line.airAbove : 0, closes ? line.airBelow : 0)
     }
 
     private func trim(of number: Int, on page: Page) -> CGFloat {

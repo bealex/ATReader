@@ -43,6 +43,8 @@ public struct ParagraphRuler {
     /// The paragraph is a scene break, which divides what is above it from what is below and so can
     /// never be the first thing on a page.
     public let isSceneBreak: Bool
+    /// The air either side of a block of marks only, which a page leaves off at its head or foot.
+    public let separatorAir: CGFloat
     public let lineSpacing: CGFloat
     public let paragraphSpacing: CGFloat
     /// The air the paragraph keeps above itself, which only its first line carries.
@@ -86,6 +88,7 @@ public struct ParagraphRuler {
         self.tailIndent = max(0, -(style?.tailIndent ?? 0))
         self.isVerse = text.attribute(.verseLine, at: range.location, effectiveRange: nil) != nil
         self.isSceneBreak = text.attribute(.sceneBreak, at: range.location, effectiveRange: nil) != nil
+        self.separatorAir = text.attribute(.separatorAir, at: range.location, effectiveRange: nil) as? CGFloat ?? 0
         self.lineSpacing = style?.lineSpacing ?? 0
         self.paragraphSpacing = style?.paragraphSpacing ?? 0
         self.paragraphSpacingBefore = style?.paragraphSpacingBefore ?? 0

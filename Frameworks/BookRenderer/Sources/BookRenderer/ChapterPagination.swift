@@ -152,6 +152,9 @@ extension NSAttributedString.Key {
 
     /// Marks a block the book set as a scene break, so no page opens on one.
     static let sceneBreak = NSAttributedString.Key("ATSceneBreak")
+
+    /// The air standing either side of a block of marks only, which a page leaves off at its head or foot.
+    static let separatorAir = NSAttributedString.Key("ATSeparatorAir")
 }
 
 /// Sets a chapter as text: the heading, then the body, styled as the reader asked.
@@ -215,6 +218,7 @@ public enum ChapterPagination {
 
             if paragraph.isVerse { attributes[.verseLine] = true }
             if paragraph.isSceneBreak { attributes[.sceneBreak] = true }
+            if setting.separators[index] { attributes[.separatorAir] = setting.line }
 
             let start = result.length
             result.append(NSAttributedString(string: paragraph.text + suffix, attributes: attributes))
@@ -246,6 +250,7 @@ public enum ChapterPagination {
         /// Which blocks name whose words stood above them.
         let sources: [Bool]
         let verses: [Bool]
+        let separators: [Bool]
 
         init(_ paragraphs: [Paragraph], language: String?, style: ChapterTextStyle) {
             self.style = style
@@ -258,7 +263,8 @@ public enum ChapterPagination {
             opening = TitleBlock.opening(levels)
             closing = TitleBlock.closing(levels)
             sources = paragraphs.map(\.isSource)
-            verses = paragraphs.map(\.isVerse)
+            separators = paragraphs.map(\.isSeparator)
+            verses = paragraphs.map { $0.isVerse && !$0.isSeparator }
         }
     }
 
@@ -423,11 +429,14 @@ public enum ChapterPagination {
         // A poem stands in a line of air either side, laid under the block before it rather than over its
         // own first line, so a poem opening a page doesn't start a line down.
         let verses = setting.verses
+        let separators = setting.separators
         let isNext = index + 1 < verses.count
-        let edgesAPoem = isNext && verses[index] != verses[index + 1]
+        let edgesAPoem = isNext && verses[index] != verses[index + 1] && !separators[index] && !separators[index + 1]
         let verseAir = edgesAPoem && !setting.closing[index] ? line : 0
+        // A row of marks stands in a line of air either side, which the page gives up at its head or foot.
+        let marksAir = separators[index] ? line : 0
 
-        return (air * line + quoted, after + verseAir)
+        return (air * line + quoted + marksAir, after + verseAir + marksAir)
     }
 
     /// Sets the stretches a formula drops below the line or lifts above it.

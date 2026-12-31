@@ -155,6 +155,14 @@ public struct Paragraph: Codable, Sendable, Identifiable, Hashable {
         return BookHTML.isSceneBreak(text)
     }
 
+    /// The block holds only marks, a row of stars or a lone ellipsis, and stands apart from the text
+    /// either side of it.
+    public var isSeparator: Bool {
+        guard titleLevel == nil, !isImage else { return false }
+
+        return isSceneBreak || BookHTML.isMarksOnly(text)
+    }
+
     public init(
         id: Int,
         text: String,
@@ -1094,6 +1102,17 @@ public enum BookHTML {
         }
 
         return covered >= length
+    }
+
+    /// Whether `text` holds punctuation and symbols and nothing else to read.
+    public static func isMarksOnly(_ text: String) -> Bool {
+        let marks = CharacterSet.punctuationCharacters.union(.symbols)
+        // The binder ties marks together with joiners, which print nothing.
+        let scalars = text.unicodeScalars.filter {
+            !CharacterSet.whitespacesAndNewlines.contains($0) && $0.properties.generalCategory != .format
+        }
+
+        return !scalars.isEmpty && scalars.allSatisfy(marks.contains)
     }
 
     /// Every `#id` the chapter's anchors point at.

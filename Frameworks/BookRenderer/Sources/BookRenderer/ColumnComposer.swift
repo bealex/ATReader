@@ -194,6 +194,10 @@ public final class ColumnComposer {
         var gaps: Int = 0
         /// The line is a scene break, which no page may open on.
         var isSceneBreak: Bool = false
+        /// Air above the line that a page leaves off where the line stands at its head or its foot.
+        var airAbove: CGFloat = 0
+        /// Air below the line that a page leaves off where the line stands at its foot.
+        var airBelow: CGFloat = 0
     }
 
     private let measure: CGFloat
@@ -392,6 +396,8 @@ public final class ColumnComposer {
             var line = draw(piece, ruler: ruler, isHeading: isHeading)
 
             line.isSceneBreak = ruler.isSceneBreak
+            line.airAbove = step == 0 ? ruler.separatorAir : 0
+            line.airBelow = step == stops.count - 2 ? ruler.separatorAir : 0
             return line
         }
     }

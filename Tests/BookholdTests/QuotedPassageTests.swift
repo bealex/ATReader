@@ -146,6 +146,23 @@ struct QuotedPassageTests {
         #expect(widest - narrowest < Self.context.textSize.width / 4, "the pieces are \(widths)")
     }
 
+    /// A row of marks stands in a line of air either side.
+    @Test
+    func aRowOfMarksStandsInAirEitherSide() async {
+        let laid = await layout(of: "<p>Один.</p><p style=\"text-align:center\">* * *</p><p>Два.</p><p>…</p><p>Три.</p>")
+        let heights = laid.typesetLines.map(\.height)
+
+        guard
+            heights.count == 5
+        else {
+            Issue.record("expected five lines, got \(heights.count)")
+            return
+        }
+
+        #expect(heights[1] > heights[0] * 2.5, "the stars stand in no air")
+        #expect(heights[3] > heights[2] * 2.5, "the ellipsis stands in no air")
+    }
+
     /// A line of air under the block before a poem and under the poem's last line, and none inside it.
     @Test
     func aPoemStandsInALineOfAirEitherSide() async {

@@ -36,6 +36,9 @@ struct PageCutter: Sendable {
         var isImage: Bool
         /// The line divides the scene above it from the one below, so no page may open on it.
         var isSceneBreak: Bool = false
+        /// Air a page leaves off the line at its head or foot, and under it at its foot.
+        var airAbove: CGFloat = 0
+        var airBelow: CGFloat = 0
 
         /// A plate set on another page, which stands in this stretch taking no room and breaking no rule.
         static func heldElsewhere(_ plate: Slug) -> Slug {
@@ -192,6 +195,8 @@ struct PageCutter: Sendable {
     /// The plate is not always the last line: a scene break closing the passage can stand under it, so
     /// the page is searched for one rather than only asking whatever happens to be at the foot.
     private func fitting(_ used: CGFloat, over lines: Range<Int>, in room: CGFloat) -> CGFloat? {
+        let used = lines.isEmpty ? used : used - droppedAir(first: lines.lowerBound, last: lines.upperBound - 1)
+
         guard used > room else { return used }
         guard let plate = givingPlate(in: lines) else { return nil }
 
@@ -200,6 +205,18 @@ struct PageCutter: Sendable {
         guard used - room <= canGive else { return nil }
 
         return room
+    }
+
+    /// The air a page standing from `first` to `last` leaves off: above its first line, and around its
+    /// last, so a row of marks closing the page stands at its foot rather than going over to the next.
+    private func droppedAir(first: Int, last: Int) -> CGFloat {
+        slugs[first].airAbove + slugs[last].airBelow + (last == first ? 0 : slugs[last].airAbove)
+    }
+
+    private func droppedAir(on drawn: [Int]) -> CGFloat {
+        guard let first = drawn.first, let last = drawn.last else { return 0 }
+
+        return droppedAir(first: first, last: last)
     }
 
     /// The plate nearest the foot of a page with depth to spare, where the page carries one.
@@ -450,7 +467,7 @@ struct PageCutter: Sendable {
         let drawn = page.drawn
         let spread = spacing(for: page, available: room, endsTheChapter: endsTheChapter)
         let gaps = CGFloat(max(0, drawn.count - 1))
-        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: drawn)
         let sinks = opensTheChapter && !endsTheChapter && room - used > gaps * Rules.loosening
 
         guard
@@ -478,7 +495,7 @@ struct PageCutter: Sendable {
 
         let drawn = page.drawn
         let gaps = drawn.count - 1
-        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) }
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: drawn)
         let slack = available - used
         // Everywhere but the end of a chapter the lines take their share first, so a page of text
         // carrying a picture comes down to the same depth as every other page.
@@ -505,7 +522,7 @@ struct PageCutter: Sendable {
 
         guard drawn.count > 1, let plate = givingPlate(in: drawn) else { return nil }
 
-        let used = drawn.reduce(CGFloat(0)) { $0 + slugs[$1].height }
+        let used = drawn.reduce(CGFloat(0)) { $0 + slugs[$1].height } - droppedAir(on: drawn)
         let room = available + CGFloat(drawn.count - 1) * Rules.tightening
 
         guard used > room else { return nil }
@@ -551,7 +568,9 @@ extension ColumnComposer.Line {
             endsWithHyphen: endsWithHyphen,
             isHeading: isHeading,
             isImage: image != nil,
-            isSceneBreak: isSceneBreak
+            isSceneBreak: isSceneBreak,
+            airAbove: airAbove,
+            airBelow: airBelow
         )
     }
 }
