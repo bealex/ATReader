@@ -570,19 +570,21 @@ public enum FB2Parser {
             }
         }
 
-        /// The first line of a section's title names it. Any line after that stays in the text, so a
-        /// title set as several paragraphs keeps the rest of itself.
+        /// Every line of a section's title names it, joined into one: "Часть I" over "Рекрутер" is
+        /// "Часть I. Рекрутер", which the heading then sets as a number and a name.
         private func addTitleLine() {
             // A body's own title names the book rather than a chapter, and the reader shows that
             // before the first page whatever the file says.
             guard inSection, let line = text.trimmed.nilWhenEmpty else { return }
             guard
-                open[open.count - 1].title == nil
+                let title = open[open.count - 1].title
             else {
-                return append(line, setting: .centred)
+                open[open.count - 1].title = line
+                return
             }
 
-            open[open.count - 1].title = line
+            let closed = title.last.map { ".!?…:;".contains($0) } ?? false
+            open[open.count - 1].title = title + (closed ? " " : ". ") + line
         }
 
         /// How a block is set, which comes from where the file put it rather than from any styling.

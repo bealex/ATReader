@@ -66,6 +66,24 @@ struct FB2FrontMatterTests {
         #expect(!read.sections[1].html.contains("Тудым."))
     }
 
+    /// Every line of a title names the section, so none of it is left in the text above the epigraph.
+    @Test
+    func aTitleOfSeveralLinesNamesTheSectionWhole() throws {
+        let read = try book(
+            """
+            <section>
+              <title><p>Часть I</p><p>Рекрутер</p></title>
+              <epigraph><p>Тудым.</p></epigraph>
+              <section><title><p>Глава 1.</p><p>Сюдым</p></title><p>Раз.</p></section>
+            </section>
+            """
+        )
+
+        #expect(read.sections.map(\.title) == [ "Часть I. Рекрутер", "Глава 1. Сюдым" ])
+        #expect(!read.sections[0].html.contains("Рекрутер"))
+        #expect(!read.sections[1].html.contains("Сюдым"))
+    }
+
     /// A body's own title names the book, which the reader shows before the first page anyway.
     @Test
     func dropsTheTitleTheBodyGivesTheBook() throws {

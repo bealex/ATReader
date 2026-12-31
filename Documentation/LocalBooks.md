@@ -68,6 +68,10 @@ matter carrying no title leads the section opening under it, landing after that 
 before its text. A plate keeps a page of its own, being something to look at rather than something to
 read.
 
+A section's `<title>` names it whole: its lines are joined into one, so `Часть I` over `Рекрутер` is
+"Часть I. Рекрутер", which the heading sets as a number and a name. Left in the text, the second line
+stood as a centred line of its own on top of whatever opened the chapter.
+
 A body's own `<title>` doesn't come across at all, because it names the book rather than a chapter and
 the reader shows it before the first page anyway. A plate repeating the cover the description already
 named is dropped for the same reason.
