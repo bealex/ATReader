@@ -219,6 +219,19 @@ struct PageCutter: Sendable {
         return droppedAir(first: first, last: last)
     }
 
+    private func droppedAir(on page: ChapterLayout.Page) -> CGFloat { droppedAir(on: page.drawn) - page.keptAir }
+
+    /// How much of the air above a row of marks closing a page the page has room to keep.
+    private func keptAir(on page: ChapterLayout.Page, available: CGFloat) -> CGFloat {
+        let drawn = page.drawn
+
+        guard drawn.count > 1, let last = drawn.last, slugs[last].airAbove > 0 else { return 0 }
+
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: drawn)
+
+        return min(slugs[last].airAbove, max(0, available - used))
+    }
+
     /// The plate nearest the foot of a page with depth to spare, where the page carries one.
     private func givingPlate(in lines: some BidirectionalCollection<Int>) -> Int? {
         lines.reversed().first { slugs[$0].isImage && slugs[$0].height > slugs[$0].leastHeight }
@@ -476,11 +489,12 @@ struct PageCutter: Sendable {
         page.heldPlate = held
         page.raisedPlate = raised
         page.plate = plate(on: page, available: room)
+        page.keptAir = keptAir(on: page, available: room)
 
         let drawn = page.drawn
         let spread = spacing(for: page, available: room, endsTheChapter: endsTheChapter)
         let gaps = CGFloat(max(0, drawn.count - 1))
-        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: drawn)
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: page)
         let sinks = opensTheChapter && !endsTheChapter && room - used > gaps * Rules.loosening
 
         guard
@@ -508,7 +522,7 @@ struct PageCutter: Sendable {
 
         let drawn = page.drawn
         let gaps = drawn.count - 1
-        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: drawn)
+        let used = drawn.reduce(CGFloat(0)) { $0 + depth(of: $1, on: page) } - droppedAir(on: page)
         let slack = available - used
         // Everywhere but the end of a chapter the lines take their share first, so a page of text
         // carrying a picture comes down to the same depth as every other page.

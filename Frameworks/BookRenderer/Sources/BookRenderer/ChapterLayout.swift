@@ -149,6 +149,8 @@ public final class ChapterLayout {
         /// A plate from outside the page's lines that it sets: first where it came from before them,
         /// held back by the page before; last where it came from after them, ahead of its place.
         var carriedPlate: Int?
+        /// The air above a row of marks closing the page that the page had room to keep.
+        var keptAir: CGFloat = 0
 
         /// The carried plate, where it came from after the page's lines: the next page leaves it out.
         var raisesForward: Int? { carriedPlate.flatMap { $0 >= lines.upperBound ? $0 : nil } }
@@ -851,7 +853,9 @@ public final class ChapterLayout {
         let drawn = page.drawn
         let closes = number == drawn.last
 
-        return (number == drawn.first || closes ? line.airAbove : 0, closes ? line.airBelow : 0)
+        let above = number == drawn.first ? line.airAbove : closes ? line.airAbove - page.keptAir : 0
+
+        return (above, closes ? line.airBelow : 0)
     }
 
     private func trim(of number: Int, on page: Page) -> CGFloat {

@@ -143,7 +143,8 @@ verse.
 
 A block of marks only, a row of stars or a lone ellipsis, stands in a line of air either side, and a
 page leaves that air off at its head or foot (`Line.airAbove`, `airBelow`) so the marks never go over
-to the next page for want of it.
+to the next page for want of it. The air above marks closing a page is left off only as far as the
+page needs the room (`Page.keptAir`), so marks ending a chapter still stand apart from its last line.
 
 A poem stands in a line of air either side. The air above is laid under the block before it rather
 than over the poem's first line, so a poem opening a page starts at the top like any other text.

@@ -163,6 +163,20 @@ struct QuotedPassageTests {
         #expect(heights[3] > heights[2] * 2.5, "the ellipsis stands in no air")
     }
 
+    /// A row of marks closing a page with room to spare keeps its air above.
+    @Test
+    func aRowOfMarksClosingAShortPageKeepsItsAirAbove() async {
+        let plain = await layout(of: "<p>Один.</p><p>Два.</p>")
+        let marked = await layout(of: "<p>Один.</p><p>Два.</p><p style=\"text-align:center\">* * *</p>")
+
+        guard let page = plain.pages.first, let markedPage = marked.pages.first, let line = plain.typesetLines.first else {
+            Issue.record("nothing was laid out")
+            return
+        }
+
+        #expect(marked.bottom(of: markedPage) - plain.bottom(of: page) > line.height * 1.5, "the stars lost their air")
+    }
+
     /// A line of air under the block before a poem and under the poem's last line, and none inside it.
     @Test
     func aPoemStandsInALineOfAirEitherSide() async {
