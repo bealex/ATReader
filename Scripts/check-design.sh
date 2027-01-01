@@ -10,7 +10,7 @@
 # Usage (from anywhere):
 #   Scripts/check-design.sh
 #
-# Copyright © 2026 Alexander Babaev. MIT licence — see LICENSE.
+# Copyright © 2026–2027 Alexander Babaev. MIT licence — see LICENSE.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

@@ -11,7 +11,7 @@
 #   Scripts/gen-secrets.sh          # regenerate from .env
 #
 # Run automatically as a build phase; safe to run by hand at any time.
-# Copyright © 2026 Alexander Babaev. MIT licence — see LICENSE.
+# Copyright © 2026–2027 Alexander Babaev. MIT licence — see LICENSE.
 #
 set -uo pipefail
 
@@ -55,7 +55,7 @@ mkdir -p "$OUT_DIR"
 generated=$(
   cat <<EOF
 //
-//  Copyright © 2026 Alexander Babaev.
+//  Copyright © 2026–2027 Alexander Babaev.
 //  Licensed under the MIT License. See LICENSE in the repository root.
 //
 //  GENERATED FILE — DO NOT EDIT. Produced by Scripts/gen-secrets.sh from .env.

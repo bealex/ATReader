@@ -242,7 +242,7 @@ strings it owns. `Scripts/loc-check.sh` reports anything missing or needing revi
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Copyright © 2026 Alexander Babaev.
+MIT. See [LICENSE](LICENSE). Copyright © 2026–2027 Alexander Babaev.
 
 Third-party terms, and a note on where the chapter-decryption scheme came from, are recorded in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).

@@ -1,6 +1,6 @@
 // swift-tools-version: 6.0
 //
-//  Copyright © 2026 Alexander Babaev.
+//  Copyright © 2026–2027 Alexander Babaev.
 //  Licensed under the MIT License. See LICENSE in the repository root.
 //
 

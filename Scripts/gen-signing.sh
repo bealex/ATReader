@@ -13,7 +13,7 @@
 #   Scripts/gen-signing.sh          # regenerate Local.xcconfig from .env
 #
 # Run automatically by Scripts/app.sh; safe to run by hand at any time.
-# Copyright © 2026 Alexander Babaev. MIT licence — see LICENSE.
+# Copyright © 2026–2027 Alexander Babaev. MIT licence — see LICENSE.
 #
 set -uo pipefail
 

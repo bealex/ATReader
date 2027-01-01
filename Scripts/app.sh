@@ -40,7 +40,7 @@
 # archive, the newest by default, to TestFlight with the App Store Connect API key `.env` names as
 # ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH. testflight does both.
 #
-# Copyright © 2026 Alexander Babaev. MIT licence — see LICENSE.
+# Copyright © 2026–2027 Alexander Babaev. MIT licence — see LICENSE.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

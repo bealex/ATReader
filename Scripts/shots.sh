@@ -18,7 +18,7 @@
 # Anything after `--` is passed to the app, so the page can be set as the reader would set it:
 #   Scripts/shots.sh "iPhone 17 Pro" -- -proof.fontSize 30 -proof.margins 0
 #
-# Copyright © 2026 Alexander Babaev. MIT licence — see LICENSE.
+# Copyright © 2026–2027 Alexander Babaev. MIT licence — see LICENSE.
 set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
