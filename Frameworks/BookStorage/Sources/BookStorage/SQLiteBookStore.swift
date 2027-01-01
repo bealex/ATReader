@@ -49,33 +49,6 @@ public actor SQLiteBookStore {
 
     // MARK: - Books
 
-    /// How many library books the app is still following: still being written, or finished within
-    /// `days`, and not yet read to the end.
-    ///
-    /// A book that was already complete when it reached the library never counts, however recently its
-    /// author stopped, because the badge is for writing this device actually watched happen. Books
-    /// imported from a file are numbered below zero and have no author still at work, so they are out
-    /// too, as are catalogue books the reader only looked at, which have no shelf.
-    public func followedBookCount(finishedWithin days: Int = 14) -> Int {
-        let cutoff = Date.now.addingTimeInterval(-Double(days) * 24 * 60 * 60).timeIntervalSince1970
-        let query = """
-            SELECT COUNT(*) FROM work
-            WHERE library_state IS NOT NULL
-              AND id > 0
-              AND finished_when_added = 0
-              AND (is_finished = 0 OR (finished_at IS NOT NULL AND finished_at >= ?))
-              AND COALESCE(reading_progress, 0) < 1
-            """
-
-        guard let statement = Statement(open(), query) else { return 0 }
-
-        statement.bind(1, cutoff)
-
-        guard statement.step() else { return 0 }
-
-        return statement.integer(0)
-    }
-
     public func books(in shelf: BookShelf? = nil) -> [Book] {
         let query =
             shelf == nil

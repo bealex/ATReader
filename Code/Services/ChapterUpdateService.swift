@@ -179,22 +179,44 @@ struct ChapterUpdateService: Sendable {
     }
 }
 
-/// The app-icon badge and the per-book counts the library screen shows.
-///
-/// The two count different things. The per-book counts are new chapters, which is what the library
-/// marks a book with; the badge is how many books are still worth following.
+/// The new chapters each book has gained since the reader last opened it, and the app-icon badge: how
+/// many books have some. A book the reader has quietened shows neither.
 ///
 /// Kept in user defaults rather than the cache so the UI can read it synchronously while drawing.
 enum UpdateBadge {
     private static let countsKey = "updates.newChaptersByWork"
     private static let checkedKey = "updates.lastCheckedAt"
+    private static let quietKey = "updates.quietWorks"
 
+    /// New chapters by book, leaving out the books the reader has quietened.
     static var newChaptersByWork: [Int: Int] {
+        let quiet = quietWorks
+        return storedCounts.filter { !quiet.contains($0.key) }
+    }
+
+    /// Every count, quietened books' too, so letting a book speak again brings its chapters back.
+    private static var storedCounts: [Int: Int] {
         let raw = UserDefaults.standard.dictionary(forKey: countsKey) as? [String: Int] ?? [:]
         return Dictionary(
             raw.compactMap { key, value in Int(key).map { ($0, value) } },
             uniquingKeysWith: { first, _ in first }
         )
+    }
+
+    /// The books whose new chapters neither mark them nor count towards the badge.
+    static var quietWorks: Set<Int> {
+        Set((UserDefaults.standard.array(forKey: quietKey) as? [Int]) ?? [])
+    }
+
+    static func isQuiet(_ workId: Int) -> Bool { quietWorks.contains(workId) }
+
+    static func setQuiet(_ isQuiet: Bool, workId: Int) async {
+        var quiet = quietWorks
+        if isQuiet { quiet.insert(workId) } else { quiet.remove(workId) }
+        UserDefaults.standard.set(quiet.sorted(), forKey: quietKey)
+
+        if isQuiet { UpdateNotices.withdrawChapters(of: workId) }
+        await applyBadge()
     }
 
     static var lastCheckedAt: Date? {
@@ -206,7 +228,7 @@ enum UpdateBadge {
     /// Only a sweep of the whole library dates ``lastCheckedAt``: a pass over the handful of books a
     /// screen singled out says nothing about the rest.
     static func record(_ result: ChapterUpdateService.Result, isComplete: Bool = true) async {
-        let merged = newChaptersByWork.merging(result.newChaptersByWork, uniquingKeysWith: +)
+        let merged = storedCounts.merging(result.newChaptersByWork, uniquingKeysWith: +)
         write(merged)
 
         if isComplete { UserDefaults.standard.set(Date.now, forKey: checkedKey) }
@@ -216,7 +238,7 @@ enum UpdateBadge {
 
     /// Called once the reader opens a book, so its chapters stop counting as unseen.
     static func clear(workId: Int) async {
-        var counts = newChaptersByWork
+        var counts = storedCounts
         counts.removeValue(forKey: workId)
         write(counts)
         UpdateNotices.withdrawChapters(of: workId)
@@ -240,11 +262,9 @@ enum UpdateBadge {
     /// a book or the library reloading.
     static func refresh() async { await applyBadge() }
 
-    /// The badge counts books rather than chapters: the ones whose author is still writing, plus the
-    /// ones that finished recently, minus whatever the reader has already read to the end.
+    /// The badge counts books rather than chapters.
     private static func applyBadge() async {
-        let count = await SQLiteBookStore.shared.followedBookCount()
-        try? await UNUserNotificationCenter.current().setBadgeCount(count)
+        try? await UNUserNotificationCenter.current().setBadgeCount(newChaptersByWork.count)
     }
 
     /// Asks once for the badge and the alerts ``UpdateNotices`` posts.

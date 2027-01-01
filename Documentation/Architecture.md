@@ -884,7 +884,10 @@ time. A series met for the first time is taken as it stands, so adding book one 
 doesn't bring in the other nine, and a book the reader takes off the shelf stays seen and stays off.
 
 `UpdateBadge` keeps per-book counts in user defaults, which the UI reads synchronously while drawing,
-and sets the app icon badge through `UNUserNotificationCenter`. Opening a book clears its share. The
+and sets the app icon badge through `UNUserNotificationCenter` to how many books have new chapters.
+Opening a book clears its share. A book switched to "Don't show the unread badge" on its page is
+quiet: its counts are still kept, but nothing marks it, it adds nothing to the badge and it gets no
+alert, so switching it back brings its chapters back. The
 library screen asks for the badge and alert permission before its first sweep, and reads the counts
 back whenever the app comes to the foreground, since a background run writes them where nothing
 observes.

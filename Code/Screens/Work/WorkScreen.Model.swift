@@ -53,6 +53,8 @@ extension WorkScreen {
         /// Where this device left off, which is what says how much of each chapter has been read.
         private(set) var position: ReadingPosition?
         private(set) var isUpdatingLibrary = false
+        /// The reader asked for this book's new chapters to go unmarked and out of the app's badge.
+        private(set) var isQuiet = false
 
         @ObservationIgnored
         private let session: SessionStore
@@ -67,6 +69,7 @@ extension WorkScreen {
             self.workId = workId
             self.session = session
             self.store = store
+            isQuiet = UpdateBadge.isQuiet(workId)
         }
 
         /// How far the reader has got in one chapter.
@@ -292,6 +295,15 @@ extension WorkScreen {
             }
 
             isUpdatingLibrary = false
+        }
+
+        /// How many chapters the book has gained since the reader last opened it, as the badge counts them.
+        var newChapters: Int { isQuiet ? 0 : UpdateBadge.newChapters(for: workId) }
+
+        func setQuiet(_ quiet: Bool) async {
+            isQuiet = quiet
+            await UpdateBadge.setQuiet(quiet, workId: workId)
+            BookInbox.shared.libraryChanged()
         }
 
         /// True where the book's own file is still on the device, so re-reading it costs a tap.

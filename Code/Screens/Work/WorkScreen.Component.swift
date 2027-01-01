@@ -126,6 +126,7 @@ enum WorkScreen {
                     actions(model, summary: summary)
 
                     if let draft = model.seriesDraft { filing(model, draft: draft, work: summary) }
+                    if model.isInLibrary, !model.isLocal { badgeSetting(model) }
                 }
 
                 if let annotation = model.summary?.annotation, !annotation.isEmpty {
@@ -162,7 +163,7 @@ enum WorkScreen {
                 CoverImage(
                     url: work.coverURL,
                     width: coverWidth,
-                    reading: ReadingMark(work, isFresh: UpdateBadge.newChapters(for: work.id) > 0),
+                    reading: ReadingMark(work, isFresh: model.newChapters > 0),
                     anchor: cover
                 )
 
@@ -295,6 +296,20 @@ enum WorkScreen {
             }
             .font(Design.Style.item)
             .accessibilityElement(children: .combine)
+        }
+
+        /// Leaves a book's new chapters unmarked and out of the app's badge, for one followed loosely.
+        private func badgeSetting(_ model: Model) -> some View {
+            card {
+                Toggle(
+                    "Don’t show the unread badge",
+                    isOn: Binding(get: { model.isQuiet }, set: { quiet in Task { await model.setQuiet(quiet) } })
+                )
+                .font(Design.Style.item)
+                .accessibilityIdentifier("work.quiet")
+                .accessibilityLabel("Don’t show the unread badge")
+                .accessibilityHint("Leaves this book’s new chapters out of the app icon’s badge")
+            }
         }
 
         private func statistics(_ model: Model, work: Book) -> some View {

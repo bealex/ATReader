@@ -1216,6 +1216,17 @@
         }
       }
     },
+    "Don’t show the unread badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Не показывать значок непрочитанного"
+          }
+        }
+      }
+    },
     "Downloaded %@": {
       "extractionState": "manual",
       "localizations": {
@@ -1913,6 +1924,17 @@
           "stringUnit": {
             "state": "translated",
             "value": "Выход из книги"
+          }
+        }
+      }
+    },
+    "Leaves this book’s new chapters out of the app icon’s badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "ru": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Новые главы этой книги не попадут в значок на иконке приложения"
           }
         }
       }
