@@ -849,7 +849,12 @@ public enum BookHTML {
     private static func fencing(in fragment: String) -> String {
         guard fragment.contains("<") else { return fragment }
 
-        var result = fragment
+        // A combining mark after a tag belongs to the letter before it: `са<em>́</em>мого` stresses the а.
+        var result = fragment.replacingOccurrences(
+            of: "((?:<[^>]+>)+)(\\p{M}+)",
+            with: "$2$1",
+            options: .regularExpression
+        )
 
         for fence in fences {
             for name in fence.tags {
@@ -900,20 +905,21 @@ public enum BookHTML {
         in text: String,
         notes: inout [String: BookNote]
     ) -> ReadText {
-        var result = ""
+        var result = String.UnicodeScalarView()
         var marks: [NoteMark] = []
         var links = Links(targets)
         var runs = Runs()
         var length = 0
         var start: Int?
-        var marker = ""
+        var marker = String.UnicodeScalarView()
         var index = 0
 
-        for character in text {
-            switch character {
+        // By scalar: a combining mark after a fence would join it into one character and hide it.
+        for character in text.unicodeScalars {
+            switch Character(character) {
                 case markerOpen:
                     start = length
-                    marker = ""
+                    marker = String.UnicodeScalarView()
                 case markerClose:
                     defer { index += 1 }
 
@@ -924,6 +930,7 @@ public enum BookHTML {
                     marks.append(NoteMark(location: from, length: length - from, noteId: id))
                     // The marker is what names the note where it is shown, and it is only known here.
                     if let note = notes[id] {
+                        let marker = String(marker)
                         notes[id] = BookNote(id: id, marker: marker, text: withoutLeading(marker, in: note.text))
                     }
 
@@ -933,15 +940,21 @@ public enum BookHTML {
                 case linkClose:
                     links.closed(at: length)
                 default:
-                    guard !runs.took(character, at: length) else { continue }
+                    guard !runs.took(Character(character), at: length) else { continue }
 
                     result.append(character)
-                    length += character.utf16.count
+                    length += UTF16.width(character)
                     if start != nil { marker.append(character) }
             }
         }
 
-        return ReadText(text: result, marks: marks, scripts: runs.scripts, styles: runs.styles, links: links.marks)
+        return ReadText(
+            text: String(result),
+            marks: marks,
+            scripts: runs.scripts,
+            styles: runs.styles,
+            links: links.marks
+        )
     }
 
     /// A note that opens by repeating its own figure, with that figure taken off.

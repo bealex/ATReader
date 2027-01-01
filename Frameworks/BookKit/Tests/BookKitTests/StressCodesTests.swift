@@ -19,4 +19,12 @@ struct StressCodesTests {
     func aCodedStretchIsSetInItalics() {
         #expect(StressCodes.readable("<p>&lt;W1&gt;лет десять&lt;D&gt; кило</p>") == "<p><em>лет десять</em> кило</p>")
     }
+
+    @Test
+    func anAccentSetApartOnItsOwnStaysOnItsLetter() {
+        let chapter = BookHTML.chapter(from: "<p>Кило са<em>\u{0301}</em>мого лима.</p>")
+
+        #expect(chapter.paragraphs.map(\.text) == [ "Кило са\u{0301}мого лима." ])
+        #expect(!chapter.paragraphs[0].text.unicodeScalars.contains { (0xE000 ... 0xF8FF).contains($0.value) })
+    }
 }
